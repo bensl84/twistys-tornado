@@ -54,6 +54,14 @@ After the universe finale, the summary shows time and consumption for **Tornado*
 
 Each object's mass proxy is its generated size cubed. Dust counts, but shaking or partially absorbed objects do not; each completed absorption counts once. Roads, terrain and decorative backgrounds are excluded. Percentages are clamped to 0–100, show one decimal, and show `<0.1%` for tiny positive amounts. Finishing a stage does not automatically set its consumption to 100%. These are game estimates, not kilograms or a measured fraction of the real universe.
 
+## Worlds and collection book in 1.1
+
+Open **Worlds & collection book** before choosing a color to see each town’s three optional challenges, completed discoveries, and remaining objects. Picking an unlocked town changes the next run. Selecting a town from the results book starts that town immediately with the same color and timer. Finish the newest unlocked town and its three space stages to open the next town. Replaying an earlier world keeps every unlock and advances to its neighbor.
+
+Each town keeps its own finds. Space has a shared page with one challenge per space stage. A pickup counts when it finishes after steering in that stage, including small objects swept into dust. Unattended stages and goals pulled in by the timer do not earn collection credit. The clock still helps players reach the next world. Challenges carry over across runs and never block a new world.
+
+Version 1.0 unlocks carry forward. The collection starts empty on upgrade because the older game stored no object history. Book progress stays on the device under `twisty-book-v1`; web and iOS saves are separate.
+
 ## Discovery worlds, sound and helpers
 
 Every trip through the black hole lands in a town with one new kind of thing mixed in. The first visit is the plain farm city; then Animal Farm 🐄, Dino Valley 🦖, Candy Town 🍭, Snow Town ⛄ and Castle Town 🏰; from the sixth trip on, Everything Town 🌈 mixes them all at reduced density. Each world adds things at every tier (for example chicks up to giraffes, gumdrops up to a gingerbread house), snow and candy towns get their own ground colour, and a picture card names the world when she lands in it. The game display shows the current stage and its place in the four-stage run. On the web the trip count is kept in local storage (`twisty-loop-v1`). Clearing site data returns to the plain town.
@@ -71,7 +79,7 @@ Every trip through the black hole lands in a town with one new kind of thing mix
 - `package.json` / `package-lock.json` — pins Playwright 1.56.1 for the browser tests and `sim.mjs`.
 - `.github/workflows/ci.yml` — on every pull request and push to `main`: build check, unit tests, truth audit, context-loss browser test and the logic gates.
 - `sim.mjs` — Playwright runner for deterministic offline simulation and acceptance gates.
-- `sw.js` — cache-first service worker. This branch's cache build is `2026-12-14-twisty-v22-app-store`.
+- `sw.js` — cache-first service worker. This branch's cache build is `2026-12-14-twisty-v23-collections`.
 - `manifest.webmanifest` and `icon-*.png` — install metadata and icons, linked from the page head.
 - `docs/screenshot.png` — v9 smoothing reference screenshot, with a fixed close-view camera; unchanged geometry in v10, before the timer HUD.
 - `docs/audit.md` — the last full repository and product audit (v10 baseline).
@@ -201,6 +209,6 @@ To report a problem, use the [Twisty’s Tornado support tracker](https://github
 
 Twisty’s Tornado works offline. The iOS app has no accounts, ads, or analytics. It does not collect or send gameplay data or personal information.
 
-The app stores your sound setting, timer choice, best times, and unlocked worlds on your device. Delete the app to remove its saved data from the device. The app has no account or server that stores these records.
+The app stores your sound setting, timer choice, best times, unlocked worlds and collection progress on your device. Delete the app to remove its saved data from the device. The app has no account or server that stores these records.
 
 For privacy questions about the app, use the support link above.

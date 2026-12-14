@@ -108,6 +108,8 @@ test('the packaged game teaches a first pickup, pauses, and replays offline', { 
       assert.equal(await page.evaluate(() => window.sawPickupToast), true, 'the pickup toast appeared');
       assert.equal(await page.locator('#pickup-hint').isVisible(), false);
       assert.equal(await marker.isVisible(), false);
+      const paper = await page.evaluate(() => JSON.parse(window.twistyHost.storage.getItem('twisty-book-v1'))[0].paper);
+      assert.equal(paper, 1, 'native storage received the completed starter pickup');
 
       await page.setViewportSize({ width: 667, height: 375 });
       await page.evaluate(() => {

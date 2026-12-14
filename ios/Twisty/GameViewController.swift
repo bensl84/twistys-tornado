@@ -3,7 +3,8 @@ import WebKit
 
 final class GameViewController: UIViewController, WKNavigationDelegate, WKScriptMessageHandler {
     private static let saveKeys = [
-        "twisty-timer-v1", "twisty-best-v1", "twisty-loop-v1", "twisty-mute-v1"
+        "twisty-timer-v1", "twisty-best-v1", "twisty-loop-v1", "twisty-mute-v1",
+        "twisty-book-v1"
     ]
     private static let messageName = "twisty"
     private let gameURL = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "Game")
@@ -134,7 +135,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKScript
         guard presentedViewController == nil else { return }
         let notice = UIAlertController(
             title: "Privacy",
-            message: "Twisty’s Tornado works offline. It has no accounts, ads, or analytics and sends no gameplay data. Your sound setting, timer choice, best times, and unlocked worlds stay on this device.",
+            message: "Twisty’s Tornado works offline. It has no accounts, ads, or analytics and sends no gameplay data. Your sound setting, timer choice, best times, worlds, and collection book stay on this device.",
             preferredStyle: .alert
         )
         notice.addAction(UIAlertAction(title: "Done", style: .cancel))

@@ -6,7 +6,9 @@ final class TwistyUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launch()
-        let book = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "collection book")).firstMatch
+        // WebKit can expose a button with aria-haspopup="dialog" as an Other element.
+        let book = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS[c] %@", "Worlds & collection book")).firstMatch
         XCTAssertTrue(book.waitForExistence(timeout: 35), app.debugDescription)
         book.tap()
         let choose = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Choose ")).firstMatch

@@ -50,7 +50,7 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
 <head>
 <meta charset="utf-8">
 <title>Twisty’s Tornado</title>
-<meta name="twisty-build" content="2026-12-14-twisty-v22-app-store">
+<meta name="twisty-build" content="2026-12-14-twisty-v23-collections">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-itunes-app" content="app-id=6838067563">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -159,18 +159,165 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
   @media (prefers-reduced-motion: reduce) {
     #start .disc, #countdown.beat span { animation:none; }
   }
+.discovery-book {
+  box-sizing: border-box;
+  width: min(690px, calc(100% - max(12px, env(safe-area-inset-left)) - max(12px, env(safe-area-inset-right))));
+  max-width: none;
+  max-height: calc(100vh - max(8px, env(safe-area-inset-top)) - max(8px, env(safe-area-inset-bottom)));
+  max-height: calc(100dvh - max(8px, env(safe-area-inset-top)) - max(8px, env(safe-area-inset-bottom)));
+  padding: 0;
+  border: 1px solid #e0c99b;
+  border-radius: 24px;
+  overflow: hidden;
+  background: #fff3d6;
+  color: #152d38;
+  box-shadow: 0 18px 80px #07192280;
+}
+.discovery-book[open] { display: flex; flex-direction: column; }
+.discovery-book::backdrop { background: #071922b8; }
+.book-header, .book-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px clamp(14px, 4vw, 26px);
+}
+.book-header h2 { margin: 0; font-size: clamp(23px, 4vw, 35px); line-height: 1.15; }
+.discovery-book button {
+  border: 1px solid #c1ab7c;
+  border-radius: 12px;
+  min-height: 44px;
+  background: #fffaf0;
+  color: inherit;
+  padding: 6px 12px;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  touch-action: manipulation;
+}
+.discovery-book :is(button, .book-content):focus-visible {
+  outline: 3px solid #266251;
+  outline-offset: -3px;
+}
+.book-header, .book-worlds, .book-footer { flex:none; }
+.book-worlds {
+  position: relative;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  gap: 7px;
+  padding: 4px 14px 9px;
+  touch-action: pan-x;
+  scrollbar-width: thin;
+  border-bottom: 1px solid #dcc79f;
+}
+.book-worlds button {
+  flex: 0 0 auto;
+  min-width: 79px;
+  white-space: nowrap;
+  font-size: 13px;
+  line-height: 1.15;
+  touch-action: pan-x;
+}
+.book-worlds button[aria-current="page"] {
+  color: #fffaf0;
+  background: #1e584c;
+  border-color: #1e584c;
+}
+.book-world-icon { display: block; margin-bottom: 4px; font-size: 21px; }
+.book-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
+  padding: 14px clamp(14px, 4vw, 26px) 18px;
+  scrollbar-width: thin;
+}
+.book-world-name { margin: 0; font-size: clamp(22px, 4vw, 31px); }
+.book-content h4 { margin: 15px 0 5px; font-size: 17px; }
+.book-progress { margin: 6px 0 12px; color: #44555b; }
+.book-goals, .book-discoveries { padding: 0; margin: 0; list-style: none; }
+.book-goals { display: grid; gap: 4px; }
+.book-goals li { display: flex; align-items: center; gap: 8px; line-height: 1.3; }
+.book-goal-status { color: #28604f; width: 22px; flex: none; text-align: center; font-size: 18px; font-weight: 800; }
+.book-goal-done { color: #28604f; }
+.book-discoveries { display: grid; grid-template-columns: repeat(auto-fit, minmax(79px, 1fr)); gap: 7px; }
+.book-discoveries li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  background: #fffaf0;
+  border: 1px solid #ddcba9;
+  border-radius: 12px;
+  padding: 7px 3px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+}
+.book-discoveries .book-undiscovered { color: #635e55; background: #f2e5c9; border-style: dashed; }
+.book-item-icon { display: block; font-size: 24px; line-height: 1.35; margin-bottom: 3px; }
+.book-footer { border-top: 1px solid #dcc79f; }
+.book-footer[hidden] { display: none; }
+.discovery-book .book-choose {
+  width: 100%;
+  color: #152d38;
+  background: #ffd447;
+  border-color: #a67409;
+}
+.book-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (orientation: landscape) and (max-height: 450px) {
+  .book-header, .book-footer { padding-top: 5px; padding-bottom: 5px; }
+  .book-worlds { padding-top: 1px; padding-bottom: 4px; }
+  .book-worlds button { min-height: 44px; }
+  .book-world-icon { display:inline; margin-right:5px; font-size:16px; }
+  .book-content { padding-block:7px; }
+  .book-content h4 { margin-top:6px; }
+}
+
+.book-count { margin-left:auto; flex:none; font-size:14px; font-variant-numeric:tabular-nums; font-weight:700; }
+.book-link {
+  -webkit-tap-highlight-color:transparent;
+  display:inline-flex; align-items:center; justify-content:center; gap:10px;
+  min-height:46px; max-width:100%; box-sizing:border-box; padding:7px 16px;
+  background:#113044f5; border:1px solid #a4daca; border-radius:18px;
+  color:#fff9e7; font:700 15px/1.25 -apple-system,"Helvetica Neue",Arial,sans-serif;
+  cursor:pointer; touch-action:manipulation;
+}
+.book-link:focus-visible { outline:3px solid #ffd447; outline-offset:3px; }
+#world-book { flex-direction:column; gap:2px; box-shadow:0 5px 14px #07192244; }
+.book-caption { font-size:13px; color:#b5efca; }
+#results-book { background:#234754; width:100%; margin:0 0 12px; padding-inline:10px; }
+#hud-quest { color:#ffe49a; font-weight:700; }
+@media (max-height:460px) {
+  #start { gap:7px; padding-block:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-bottom)); }
+  #world-book { flex-direction:row; gap:8px; padding:5px 10px; min-height:44px; }
+  #timer-summary { margin:0; }
+  #start .game-title { font-size:clamp(22px,7vmin,30px); }
+  #start .disc { width:clamp(44px,13vmin,56px); height:clamp(44px,13vmin,56px); }
+}
   .ios-download { display:flex; align-items:center; justify-content:center; min-height:44px; margin:12px 0; padding:0 10px; border-radius:14px; background:#203f4c; color:#b5efca; text-align:center; font-size:15px; font-weight:700; touch-action:manipulation; }
   .ios-download:focus-visible { outline:3px solid #ffd447; outline-offset:3px; }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="run-hud" class="hidden" aria-label="Current run statistics"><div id="hud-stage">Farm city · 1 of 4</div><div><span id="hud-form">Tornado</span><strong id="hud-time">0:00</strong></div><div id="hud-mass">Farm city consumed: 0.0%</div><div>Run time <span id="hud-total">0:00</span></div><div id="hud-clock">Level time left <span id="hud-left">1:30</span> · Best <span id="hud-best">–</span></div></div>
+<div id="run-hud" class="hidden" aria-label="Current run statistics"><div id="hud-stage">Farm city · 1 of 4</div><div><span id="hud-form">Tornado</span><strong id="hud-time">0:00</strong></div><div id="hud-quest"></div><div id="hud-mass">Farm city consumed: 0.0%</div><div>Run time <span id="hud-total">0:00</span></div><div id="hud-clock">Level time left <span id="hud-left">1:30</span> · Best <span id="hud-best">–</span></div></div>
 <section id="results" class="hidden" role="dialog" aria-modal="true" aria-labelledby="results-title">
   <div class="card">
     <h1 id="results-title">What a whirlwind!</h1>
     <div id="result-details" tabindex="0" role="region" aria-label="Run statistics">
       <p id="results-subtitle" class="subtitle">Your journey from farm city to universe</p>
+      <button type="button" class="book-link" id="results-book">
+        <span aria-hidden="true">📖</span><span id="run-discoveries">Collection book</span>
+      </button>
       <div id="result-stars" aria-label="Levels played and finished before the clock"></div>
       <div class="result-row"><h2>Tornado</h2><span id="result-tornado-time" class="time">0:00</span><span class="mass-label">Farm-city mass consumed</span><span id="result-tornado-mass" class="mass">0.0%</span></div>
       <div class="result-row"><h2>Black hole</h2><span id="result-blackhole-time" class="time">0:00</span><span class="mass-label">Game-universe mass consumed</span><span id="result-blackhole-mass" class="mass">0.0%</span></div>
@@ -194,6 +341,9 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
 <div id="map-note" class="hidden">An illustrated universe • Sizes, distances and orbits are simplified for play • Tap ◎ to return</div>
 <div id="start" aria-label="Pick a tornado color to start">
   <h1 class="game-title">Twisty’s Tornado</h1>
+  <button type="button" id="world-book" class="book-link" aria-haspopup="dialog">
+    <span id="world-choice"></span><span class="book-caption">Worlds &amp; collection book ›</span>
+  </button>
   <p class="start-instruction">Pick a color to play</p>
   <div id="metrics-parent"><div id="metrics-parent-panel" hidden><label><input id="metrics-parent-check" type="checkbox">Share play milestones in this local test</label><p>Local testing only: sends stage progress and play time to a private dashboard on this computer. No name or location. Turn this off here at any time.</p></div><button id="metrics-parent-open" type="button" hidden>Local test metrics</button></div>
   <div class="row">
@@ -2580,6 +2730,287 @@ function createBot(G, view) {
   };
 }
 
+// A page records each kind of completed pickup once. Only challenges need repeat counts.
+const Discoveries = (() => {
+  const worlds = [{ name: 'Farm city', icon: '🌪️' },
+    ...TUNING.THEME_ORDER.map(key => TUNING.THEMES[key]), TUNING.THEME_MIX];
+  const space = worlds.length;
+  const catalog = worlds.map((world, i) => {
+    const theme = themeForLoop(i);
+    return TYPES.filter(type => !type.theme || type.theme === theme || theme === 'all');
+  });
+  catalog.push([...SPACE_TYPES, ...GALAXY_TYPES, ...UNIVERSE_TYPES]);
+  worlds.push({ name: 'Space', icon: '🌌' });
+  const labels = {
+    leaf:['Leaf','🍂'],
+    paper:['Paper','📄'],
+    trash:['Scrap','🗑️'],
+    chair:['Chair','🪑'],
+    can:['Can','🥫'],
+    mailbox:['Mailbox','📫'],
+    fence:['Fence','🪵'],
+    table:['Table','🪑'],
+    dumpster:['Dumpster','🗑️'],
+    tramp:['Trampoline','🤸'],
+    shed:['Shed','🏚️'],
+    car:['Car','🚗'],
+    boat:['Boat','⛵'],
+    rv:['Camper','🚐'],
+    pine:['Pine tree','🌲'],
+    bus:['Bus','🚌'],
+    tree:['Tree','🌳'],
+    house:['House','🏠'],
+    bighouse:['Big house','🏡'],
+    barn:['Barn','🛖'],
+    silo:['Silo','🏭'],
+    church:['Church','⛪'],
+    elevator:['Grain elevator','🏗️'],
+    chick:['Chick','🐥'],
+    puppy:['Puppy','🐶'],
+    sheep:['Sheep','🐑'],
+    pig:['Pig','🐷'],
+    cow:['Cow','🐄'],
+    horse:['Horse','🐴'],
+    elephant:['Elephant','🐘'],
+    giraffe:['Giraffe','🦒'],
+    dinoegg:['Dino egg','🥚'],
+    babydino:['Baby dino','🦕'],
+    raptor:['Raptor','🦖'],
+    stego:['Stegosaurus','🦕'],
+    trex:['T. rex','🦖'],
+    bronto:['Brontosaurus','🦕'],
+    gumdrop:['Gumdrop','🍬'],
+    lollipop:['Lollipop','🍭'],
+    cupcake:['Cupcake','🧁'],
+    donut:['Donut','🍩'],
+    candycane:['Candy cane','🍭'],
+    gingerhouse:['Gingerbread house','🏠'],
+    snowball:['Snowball','❄️'],
+    penguin:['Penguin','🐧'],
+    snowman:['Snowman','☃️'],
+    igloo:['Igloo','🧊'],
+    icecastle:['Ice castle','🏰'],
+    helmet:['Helmet','🪖'],
+    knight:['Knight','⚔️'],
+    catapult:['Catapult','🏹'],
+    dragon:['Dragon','🐉'],
+    castle:['Castle','🏰'],
+    rock_s:['Small asteroid','🪨'],
+    rock_m:['Asteroid','🪨'],
+    rock_l:['Big asteroid','☄️'],
+    satellite:['Satellite','🛰️'],
+    rocket:['Rocket','🚀'],
+    comet:['Comet','☄️'],
+    station:['Space station','🛸'],
+    pluto:['Pluto','🪐'],
+    moon:['Moon','🌙'],
+    mercury:['Mercury','🪐'],
+    mars:['Mars','🔴'],
+    bigmoon:['Big moon','🌕'],
+    venus:['Venus','🪐'],
+    earth:['Earth','🌎'],
+    icemoon:['Ice moon','🧊'],
+    neptune:['Neptune','🔵'],
+    gasdwarf:['Gas dwarf','🪐'],
+    uranus:['Uranus','🪐'],
+    saturn:['Saturn','🪐'],
+    jupiter:['Jupiter','🪐'],
+    giant:['Giant planet','🪐'],
+    dwarfstar:['Dwarf star','⭐'],
+    sun:['Sun','☀️'],
+    tower: ['Water tower', '🗼'],
+  };
+  const skyNames = [
+    'Rogue planet', 'Ice world', 'Brown dwarf', 'Wisp', 'Red dwarf', 'White dwarf',
+    'Yellow star', 'Orange star', 'Blue star', 'Orange giant', 'Red giant', 'Star cluster',
+    'Nebula', 'Supergiant', 'Pulsar', 'Large star cluster', 'Blue supergiant', 'Giant nebula',
+    'Supernova', 'Small black hole', 'Globular cluster', 'Hypergiant', 'Galactic core',
+    'Cosmic speck', 'Dwarf galaxy', 'Irregular galaxy', 'Lenticular galaxy', 'Small spiral',
+    'Ring galaxy', 'Barred spiral', 'Galactic bulge', 'Spiral galaxy', 'Elliptical galaxy',
+    'Large irregular', 'Galaxy pair', 'Large spiral', 'Giant elliptical', 'Quasar', 'Galaxy group',
+    'Bright quasar', 'Giant spiral', 'Galaxy cluster', 'Galaxy wall', 'Supercluster', 'Great attractor', 'Black hole',
+  ];
+  [...GALAXY_TYPES, ...UNIVERSE_TYPES].forEach(({ id }, index) => {
+    labels[id] = [skyNames[index], id.startsWith('g_') ? '✨' : '🌌'];
+  });
+  const quests = [
+    [['leaf', 4, 'Sweep up 4 leaves'], ['chair', 2, 'Lift 2 chairs'], ['car', 1, 'Catch a car']],
+    [['chick', 4, 'Find 4 chicks'], ['cow', 2, 'Scoop up 2 cows'], ['giraffe', 1, 'Catch a giraffe']],
+    [['dinoegg', 4, 'Gather 4 dino eggs'], ['raptor', 2, 'Catch 2 raptors'], ['trex', 1, 'Find a T. rex']],
+    [['gumdrop', 4, 'Gather 4 gumdrops'], ['cupcake', 2, 'Eat 2 cupcakes'], ['gingerhouse', 1, 'Find a gingerbread house']],
+    [['snowball', 4, 'Catch 4 snowballs'], ['snowman', 2, 'Pick up 2 snowmen'], ['icecastle', 1, 'Lift an ice castle']],
+    [['helmet', 4, 'Find 4 helmets'], ['catapult', 2, 'Lift 2 catapults'], ['dragon', 1, 'Catch a dragon']],
+    [['penguin', 1, 'Find a penguin'], ['lollipop', 2, 'Gather 2 lollipops'], ['bronto', 1, 'Catch a brontosaurus']],
+    [['rock_s', 4, 'Gather 4 small asteroids'], ['g_reddwarf', 2, 'Catch 2 red dwarfs'], ['u_spiral', 1, 'Swallow a spiral galaxy']],
+  ];
+  const limits = catalog.map((types, i) => new Map(types.map(({ id }) =>
+    [id, quests[i].find(([key]) => key === id)?.[1] || 1])));
+
+  // Save by stable object ID. Cap each counter, including untrusted values from older saves.
+  function create(raw) {
+    if (typeof raw === 'string') {
+      try { raw = JSON.parse(raw); } catch { raw = null; }
+    }
+    return limits.map((limit, i) => {
+      const saved = {};
+      for (const [id, max] of limit) {
+        const value = raw?.[i]?.[id];
+        if (Number.isSafeInteger(value) && value > 0) saved[id] = Math.min(max, value);
+      }
+      return saved;
+    });
+  }
+  function collect(state, i, id) {
+    const limit = limits[i]?.get(id);
+    if (!limit) return false;
+    const count = state[i][id] || 0;
+    if (count >= limit) return false;
+    state[i][id] = count + 1;
+    return true;
+  }
+  function goals(state, i) {
+    return quests[i].map(([id, target, label]) => {
+      const progress = state[i][id] || 0;
+      return { id, label, progress, target, done: progress === target };
+    });
+  }
+  function pages(state) {
+    return worlds.map(({ name, icon }, i) => ({
+      name, icon, challenges: goals(state, i),
+      items: catalog[i].map(({ id }) => ({
+        id, name: labels[id][0], icon: labels[id][1], found: !!state[i][id],
+      })),
+    }));
+  }
+  return { create, collect, pages, goals, space, worlds };
+})();
+function openBook({ pages, unlocked, selected, onSelect, onClose }) {
+  const opener = document.activeElement;
+  const dialog = document.createElement('dialog');
+  dialog.className = 'discovery-book';
+  dialog.setAttribute('aria-labelledby', 'discovery-book-title');
+  const heading = node('h2', '', 'Collection book');
+  heading.id = 'discovery-book-title';
+
+  function node(tag, className = '', text = '') {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    if (text) element.textContent = text;
+    return element;
+  }
+
+  function button(text, className = '') {
+    const element = node('button', className, text);
+    element.type = 'button';
+    return element;
+  }
+
+  const close = button('Done');
+  close.autofocus = true;
+  close.addEventListener('click', () => dialog.close());
+  const header = node('header', 'book-header');
+  header.append(heading, close);
+
+  const navigation = node('nav', 'book-worlds');
+  navigation.setAttribute('aria-label', 'Collection pages');
+  const content = node('section', 'book-content');
+  content.setAttribute('aria-labelledby', 'book-world-name');
+  content.tabIndex = 0;
+  const footer = node('footer', 'book-footer');
+  dialog.append(header, navigation, content, footer);
+  let chosenWorld;
+
+  const pageButtons = pages.map((page, index) => {
+    const locked = index < pages.length - 1 && index > unlocked;
+    const label = button('');
+    const icon = node('span', 'book-world-icon', locked ? '🔒' : page.icon);
+    icon.setAttribute('aria-hidden', 'true');
+    label.append(icon, node('span', '', page.name));
+    if (locked) label.setAttribute('aria-label', page.name + ', locked');
+    label.addEventListener('click', () => showPage(index));
+    navigation.append(label);
+    return label;
+  });
+
+  function showPage(index) {
+    const page = pages[index];
+    const locked = index < pages.length - 1 && index > unlocked;
+    const worldName = node('h3', 'book-world-name', page.name);
+    worldName.id = 'book-world-name';
+    content.replaceChildren(worldName);
+    pageButtons.forEach((element, i) => element.setAttribute('aria-current', i === index ? 'page' : 'false'));
+    footer.replaceChildren();
+    footer.hidden = true;
+    content.scrollTop = 0;
+
+    if (locked) {
+      const message = node('p', 'book-progress', 'Finish a run in ' + pages[index - 1].name + ' to unlock ' + page.name + '.');
+      content.append(message);
+      return;
+    }
+
+    const itemCount = page.items.filter(item => item.found).length;
+    if (page.challenges.length) {
+      content.append(node('h4', '', 'Challenges'));
+      const goals = node('ul', 'book-goals');
+      for (const challenge of page.challenges) {
+        const goal = node('li', challenge.done ? 'book-goal-done' : '');
+        goal.append(
+          node('span', 'book-goal-status', challenge.done ? '✓' : '○'),
+          node('span', 'book-visually-hidden', challenge.done ? 'Complete. ' : 'Incomplete. '),
+          node('span', '', challenge.label),
+          node('span', 'book-count', challenge.progress + ' / ' + challenge.target)
+        );
+        goal.firstChild.setAttribute('aria-hidden', 'true');
+        goals.append(goal);
+      }
+      content.append(goals);
+    }
+
+    content.append(node('h4', '', 'Discoveries'));
+    content.append(node('p', 'book-progress', itemCount + ' of ' + page.items.length + ' discovered'));
+    const discoveries = node('ul', 'book-discoveries');
+    for (const item of [...page.items].sort((a, b) => Number(b.found) - Number(a.found))) {
+      const entry = node('li', item.found ? 'book-discovered' : 'book-undiscovered');
+      const icon = node('span', 'book-item-icon', item.found ? item.icon : '?');
+      icon.setAttribute('aria-hidden', 'true');
+      entry.append(icon, node('span', 'book-visually-hidden', item.found ? 'Found ' : 'Missing '), node('span', '', item.name));
+      discoveries.append(entry);
+    }
+    content.append(discoveries);
+
+    if (index < pages.length - 1) {
+      const choose = button('Choose ' + page.name, 'book-choose');
+      choose.addEventListener('click', () => {
+        chosenWorld = index;
+        dialog.close();
+      });
+      footer.append(choose);
+      footer.hidden = false;
+    }
+  }
+
+  dialog.addEventListener('keydown', event => {
+    // Keep the game's document-level keyboard handlers out of the open book.
+    event.stopPropagation();
+  });
+  dialog.addEventListener('close', () => {
+    dialog.remove();
+    if (chosenWorld === undefined) onClose?.();
+    else onSelect?.(chosenWorld);
+    if (opener instanceof HTMLElement && opener.isConnected && document.activeElement === document.body) {
+      opener.focus({ preventScroll: true });
+    }
+  });
+
+  const firstPage = Number.isInteger(selected) && selected >= 0 && selected < pages.length ? selected : 0;
+  showPage(firstPage);
+  document.body.append(dialog);
+  dialog.showModal();
+  // On a narrow screen the current world may lie beyond the visible tabs.
+  const current = pageButtons[firstPage];
+  navigation.scrollLeft = current.offsetLeft - (navigation.clientWidth - current.offsetWidth) / 2;
+}
 // =====================================================================================================
 // APP: wires input, loop, renderer, audio, and the self-test harness.
 // =====================================================================================================
@@ -2633,6 +3064,7 @@ function boot() {
     app.G.listeners.push(e => app.audio.onEvent(e, app.G));
     app.G.listeners.push(e => { if (e.kind === 'win' && !app.simMode) recordLevel(app.G, e); });
     app.G.listeners.push(e => { if (!app.simMode && !(app.finale && app.finale.reborn)) window.TwistyMetrics?.gameEvent(e,app.G); });
+    if (!app.simMode) watchDiscoveries(app.G);
     clearPickupGuide();
     if (!app.simMode && app.G.stage === 'town' && app.loop === 0) {
       const town = app.G;
@@ -2653,7 +3085,15 @@ function boot() {
   // After the goal: the next stage with the same color. The last stage loops back to a fresh town (new seed).
   function nextStage() {
     const G = app.G; if (!G || !G.stageDef.next) return false;
-    if (G.stageDef.last && !app.simMode) { app.loop++; writeStore(LOOP_KEY, String(app.loop)); }
+    if (G.stageDef.last && !app.simMode) {
+      app.finishedWorld = app.loop;
+      app.finishedFinds = runFinds;
+      app.loop = Math.min(lastWorld, app.loop + 1);
+      if (app.loop > app.unlocked) {
+        app.unlocked = app.loop;
+        writeStore(LOOP_KEY, String(app.unlocked));
+      }
+    }
     newGame(G.stageDef.last ? G.seed + 1 : G.seed, {}, G.stageDef.next);
     app.G.emit('stage', { stage: app.G.stage });
     return true;
@@ -2663,7 +3103,66 @@ function boot() {
   const TIMER_KEY = 'twisty-timer-v1', BEST_KEY = 'twisty-best-v1', LOOP_KEY = 'twisty-loop-v1';
   const readStore = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } };
   const writeStore = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private mode: skip */ } };
-  app.loop = Math.max(0, Math.min(99, parseInt(readStore(LOOP_KEY, '0'), 10) || 0)); // trips through the black hole on this device
+  // The 1.0 loop counter remains the high water mark. Choosing an earlier world
+  // only changes the next run, never the set of worlds the player has earned.
+  const BOOK_KEY = 'twisty-book-v1';
+  const lastWorld = Discoveries.space - 1;
+  app.unlocked = Math.min(lastWorld, Math.max(0, parseInt(readStore(LOOP_KEY, '0'), 10) || 0));
+  app.loop = app.unlocked;
+  const book = Discoveries.create(readStore(BOOK_KEY, ''));
+  let runFinds = 0;
+  const worldButton = document.getElementById('world-book');
+  function selectWorld(index) {
+    if (!Number.isInteger(index) || index < 0 || index > app.unlocked) return;
+    app.loop = index;
+    const world = Discoveries.worlds[index];
+    readout('world-choice', world.icon + ' ' + world.name);
+  }
+  selectWorld(app.loop);
+  function browseWorlds(atResults) {
+    if (app.simMode || document.querySelector('.discovery-book')) return;
+    openBook({
+      pages: Discoveries.pages(book), unlocked: app.unlocked,
+      selected: atResults ? app.finishedWorld : app.loop,
+      onSelect(index) {
+        selectWorld(index);
+        if (atResults) {
+          newGame(app.G.seed, {});
+          document.getElementById('play-again').click();
+        }
+      },
+    });
+  }
+  worldButton.addEventListener('click', () => browseWorlds(false));
+  document.getElementById('results-book').addEventListener('click', () => browseWorlds(true));
+
+  function watchDiscoveries(game) {
+    const town = game.stage === 'town';
+    const page = town ? app.loop : Discoveries.space;
+    if (town) runFinds = 0;
+    function showGoal() {
+      const goals = Discoveries.goals(book, page);
+      const goal = goals.find(g => !g.done && game.stageDef.byId[g.id]);
+      readout('hud-quest', goal ? goal.label + ' · ' + goal.progress + '/' + goal.target : '✓ Challenges complete');
+    }
+    showGoal();
+    game.listeners.push(event => {
+      if (app.simMode || !app.running || app.resultsOpen || app.finale || game.lastInputTick < 0) return;
+      if (event.kind !== 'absorb' && event.kind !== 'dust') return;
+      const id = game.objs[event.id].type.id;
+      if (game.timedOut && id === game.goalId) return;
+      const first = !book[page][id];
+      if (!Discoveries.collect(book, page, id)) return;
+      if (first) runFinds++;
+      writeStore(BOOK_KEY, JSON.stringify(book));
+      showGoal();
+      const earned = Discoveries.goals(book, page).find(g => g.id === id && g.done);
+      if (earned) {
+        showToast('✓ ' + earned.label);
+        app.audio.chime();
+      }
+    });
+  }
   const savedTimerMode = readStore(TIMER_KEY, '');
   app.timerMode = savedTimerMode === 'adult' ? 'long' :
     Object.hasOwn(TUNING.LEVEL_TIMERS, savedTimerMode) ? savedTimerMode : TUNING.LEVEL_TIMER_DEFAULT;
@@ -2740,6 +3239,10 @@ function boot() {
     const s=app.completedRun;app.resultsOpen=true;syncPause();
     if (!app.simMode) window.TwistyMetrics?.results('universe',6);
     for(const [id,value] of [['tornado-time',formatDuration(s.tornadoSeconds)],['blackhole-time',formatDuration(s.blackholeSeconds)],['total-time',formatDuration(s.totalSeconds)],['tornado-mass',formatPercent(s.tornadoPercent)],['blackhole-mass',formatPercent(s.blackholePercent)],['total-mass',formatPercent(s.totalPercent)]])document.getElementById('result-'+id).textContent=value;
+    const earned = Discoveries.goals(book, app.finishedWorld).filter(goal => goal.done).length;
+    const found = app.finishedFinds;
+    readout('run-discoveries', 'Collection book · ' + found + (found === 1 ? ' new find' : ' new finds') +
+      ' · ' + earned + '/3 goals in ' + Discoveries.worlds[app.finishedWorld].name);
     fillLevelTable(app.completedLevels||{});
     // The biggest black hole pulls you in on Long.
     document.getElementById('results-title').textContent = app.completedSwallowed ? 'Swallowed by the black hole!' : 'What a whirlwind!';
@@ -2902,7 +3405,7 @@ function boot() {
   window.addEventListener('mouseup', e => { if (mouseDown && e.button === 0) releaseInput(); });
   window.addEventListener('blur', releaseInput);
   document.addEventListener('gesturestart', e => e.preventDefault());
-  document.addEventListener('touchmove', e => { if (e.target !== canvas&&!e.target.closest('#results')) e.preventDefault(); }, touchOpts);
+  document.addEventListener('touchmove', e => { if (e.target !== canvas&&!e.target.closest('#results,.discovery-book')) e.preventDefault(); }, touchOpts);
   const pauseButton = document.getElementById('web-pause');
   const pauseMenu = document.getElementById('pause-menu');
   const gamePaused = () => pauseMenu.open;
@@ -2976,7 +3479,7 @@ function boot() {
   function startLive() {
     app.resultsOpen=false;app.completedRun=null;results.classList.add('hidden');
     app.finale = null; setFade(0, false); if (app.R) app.R.setFinale(0);
-    try { if (!app.G || app.G.won || app.G.stage !== 'town' || app.G.colorId !== app.colorId || app.G.timerMode !== app.timerMode) { newGame((Date.now() % 100000) | 0, {}); app.winShown = false; } }
+    try { if (!app.G || app.G.won || app.G.stage !== 'town' || app.G.colorId !== app.colorId || app.G.timerMode !== app.timerMode || app.G.theme !== themeForLoop(app.loop)) { newGame((Date.now() % 100000) | 0, {}); app.winShown = false; } }
     catch (e) { console.error('start failed', e); showFailure('This viewer could not start 3D graphics (' + String(e && e.message || e).slice(0, 80) + ').'); return; }
     startEl.classList.add('hidden');
     pauseButton.classList.remove('hidden');
@@ -2990,8 +3493,8 @@ function boot() {
   }
   // Start = pick a color. Five discs; tapping one is the single start tap.
   function pickFrom(e) { const d = e.target && e.target.closest ? e.target.closest('[data-color]') : null; if (d) app.colorId = d.getAttribute('data-color'); return !!d; }
-  startEl.addEventListener('touchend', e => { if (e.target.closest('#metrics-parent,#timer-pick')) return; e.preventDefault(); if (app.simMode || !pickFrom(e)) return; startLive(); }, touchOpts);
-  startEl.addEventListener('click', e => { if (e.target.closest('#metrics-parent,#timer-pick') || app.simMode || !pickFrom(e)) return; startLive(); });
+  startEl.addEventListener('touchend', e => { if (e.target.closest('#metrics-parent,#timer-pick,#world-book')) return; e.preventDefault(); if (app.simMode || !pickFrom(e)) return; startLive(); }, touchOpts);
+  startEl.addEventListener('click', e => { if (e.target.closest('#metrics-parent,#timer-pick,#world-book') || app.simMode || !pickFrom(e)) return; startLive(); });
   window.TwistyMetrics?.initUI();
 
   // First paint (scene visible behind the start disc). If 3D cannot start here, say so instead of a dead disc.

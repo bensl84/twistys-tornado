@@ -53,7 +53,7 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
 <!--#ios-->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:">
 <!--#end-->
-<meta name="twisty-build" content="2026-12-14-twisty-v22-app-store">
+<meta name="twisty-build" content="2026-12-14-twisty-v23-collections">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <!--#web-->
 <meta name="apple-itunes-app" content="app-id=6838067563">
@@ -67,6 +67,7 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
 <meta name="format-detection" content="telephone=no">
 <style>
 <!--#include style.css-->
+<!--#include book.css-->
 <!--#web-->
   .ios-download { display:flex; align-items:center; justify-content:center; min-height:44px; margin:12px 0; padding:0 10px; border-radius:14px; background:#203f4c; color:#b5efca; text-align:center; font-size:15px; font-weight:700; touch-action:manipulation; }
   .ios-download:focus-visible { outline:3px solid #ffd447; outline-offset:3px; }
@@ -78,12 +79,15 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="run-hud" class="hidden" aria-label="Current run statistics"><div id="hud-stage">Farm city · 1 of 4</div><div><span id="hud-form">Tornado</span><strong id="hud-time">0:00</strong></div><div id="hud-mass">Farm city consumed: 0.0%</div><div>Run time <span id="hud-total">0:00</span></div><div id="hud-clock">Level time left <span id="hud-left">1:30</span> · Best <span id="hud-best">–</span></div></div>
+<div id="run-hud" class="hidden" aria-label="Current run statistics"><div id="hud-stage">Farm city · 1 of 4</div><div><span id="hud-form">Tornado</span><strong id="hud-time">0:00</strong></div><div id="hud-quest"></div><div id="hud-mass">Farm city consumed: 0.0%</div><div>Run time <span id="hud-total">0:00</span></div><div id="hud-clock">Level time left <span id="hud-left">1:30</span> · Best <span id="hud-best">–</span></div></div>
 <section id="results" class="hidden" role="dialog" aria-modal="true" aria-labelledby="results-title">
   <div class="card">
     <h1 id="results-title">What a whirlwind!</h1>
     <div id="result-details" tabindex="0" role="region" aria-label="Run statistics">
       <p id="results-subtitle" class="subtitle">Your journey from farm city to universe</p>
+      <button type="button" class="book-link" id="results-book">
+        <span aria-hidden="true">📖</span><span id="run-discoveries">Collection book</span>
+      </button>
       <div id="result-stars" aria-label="Levels played and finished before the clock"></div>
       <div class="result-row"><h2>Tornado</h2><span id="result-tornado-time" class="time">0:00</span><span class="mass-label">Farm-city mass consumed</span><span id="result-tornado-mass" class="mass">0.0%</span></div>
       <div class="result-row"><h2>Black hole</h2><span id="result-blackhole-time" class="time">0:00</span><span class="mass-label">Game-universe mass consumed</span><span id="result-blackhole-mass" class="mass">0.0%</span></div>
@@ -109,6 +113,9 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
 <div id="map-note" class="hidden">An illustrated universe • Sizes, distances and orbits are simplified for play • Tap ◎ to return</div>
 <div id="start" aria-label="Pick a tornado color to start">
   <h1 class="game-title">Twisty’s Tornado</h1>
+  <button type="button" id="world-book" class="book-link" aria-haspopup="dialog">
+    <span id="world-choice"></span><span class="book-caption">Worlds &amp; collection book ›</span>
+  </button>
   <p class="start-instruction">Pick a color to play</p>
 <!--#web-->
   <div id="metrics-parent"><div id="metrics-parent-panel" hidden><label><input id="metrics-parent-check" type="checkbox">Share play milestones in this local test</label><p>Local testing only: sends stage progress and play time to a private dashboard on this computer. No name or location. Turn this off here at any time.</p></div><button id="metrics-parent-open" type="button" hidden>Local test metrics</button></div>
@@ -180,6 +187,8 @@ const TornadoGame = (() => {
 //#include game/08-renderer.js
 //#include game/09-audio.js
 //#include game/10-bot.js
+//#include game/discoveries.js
+//#include game/book.js
 //#include game/11-app.js
 return { boot, TUNING, TYPES, GRAPHICS, makeGeometryBuilders, roundedBoxGeometry, generateWorld, createGame, stepGame, screenToGround, createRunStats, advanceRunTime, summarizeRun, formatDuration, formatPercent, finishAbsorb, checkTierUps, startSuperSize, timeUp, themeForLoop, themeInfo, themeScatter };
 })();

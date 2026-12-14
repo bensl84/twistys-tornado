@@ -51,6 +51,7 @@ function boot() {
     app.G.listeners.push(e => app.audio.onEvent(e, app.G));
     app.G.listeners.push(e => { if (e.kind === 'win' && !app.simMode) recordLevel(app.G, e); });
     app.G.listeners.push(e => { if (!app.simMode && !(app.finale && app.finale.reborn)) window.TwistyMetrics?.gameEvent(e,app.G); });
+    if (!app.simMode) watchDiscoveries(app.G);
     clearPickupGuide();
     if (!app.simMode && app.G.stage === 'town' && app.loop === 0) {
       const town = app.G;
@@ -71,7 +72,15 @@ function boot() {
   // After the goal: the next stage with the same color. The last stage loops back to a fresh town (new seed).
   function nextStage() {
     const G = app.G; if (!G || !G.stageDef.next) return false;
-    if (G.stageDef.last && !app.simMode) { app.loop++; writeStore(LOOP_KEY, String(app.loop)); }
+    if (G.stageDef.last && !app.simMode) {
+      app.finishedWorld = app.loop;
+      app.finishedFinds = runFinds;
+      app.loop = Math.min(lastWorld, app.loop + 1);
+      if (app.loop > app.unlocked) {
+        app.unlocked = app.loop;
+        writeStore(LOOP_KEY, String(app.unlocked));
+      }
+    }
     newGame(G.stageDef.last ? G.seed + 1 : G.seed, {}, G.stageDef.next);
     app.G.emit('stage', { stage: app.G.stage });
     return true;
@@ -87,7 +96,66 @@ function boot() {
   const readStore = (k, d) => { try { const v = window.twistyHost.storage.getItem(k); return v == null ? d : v; } catch (e) { return d; } };
   const writeStore = (k, v) => { try { window.twistyHost.storage.setItem(k, v); } catch (e) { /* private mode: skip */ } };
 //#end
-  app.loop = Math.max(0, Math.min(99, parseInt(readStore(LOOP_KEY, '0'), 10) || 0)); // trips through the black hole on this device
+  // The 1.0 loop counter remains the high water mark. Choosing an earlier world
+  // only changes the next run, never the set of worlds the player has earned.
+  const BOOK_KEY = 'twisty-book-v1';
+  const lastWorld = Discoveries.space - 1;
+  app.unlocked = Math.min(lastWorld, Math.max(0, parseInt(readStore(LOOP_KEY, '0'), 10) || 0));
+  app.loop = app.unlocked;
+  const book = Discoveries.create(readStore(BOOK_KEY, ''));
+  let runFinds = 0;
+  const worldButton = document.getElementById('world-book');
+  function selectWorld(index) {
+    if (!Number.isInteger(index) || index < 0 || index > app.unlocked) return;
+    app.loop = index;
+    const world = Discoveries.worlds[index];
+    readout('world-choice', world.icon + ' ' + world.name);
+  }
+  selectWorld(app.loop);
+  function browseWorlds(atResults) {
+    if (app.simMode || document.querySelector('.discovery-book')) return;
+    openBook({
+      pages: Discoveries.pages(book), unlocked: app.unlocked,
+      selected: atResults ? app.finishedWorld : app.loop,
+      onSelect(index) {
+        selectWorld(index);
+        if (atResults) {
+          newGame(app.G.seed, {});
+          document.getElementById('play-again').click();
+        }
+      },
+    });
+  }
+  worldButton.addEventListener('click', () => browseWorlds(false));
+  document.getElementById('results-book').addEventListener('click', () => browseWorlds(true));
+
+  function watchDiscoveries(game) {
+    const town = game.stage === 'town';
+    const page = town ? app.loop : Discoveries.space;
+    if (town) runFinds = 0;
+    function showGoal() {
+      const goals = Discoveries.goals(book, page);
+      const goal = goals.find(g => !g.done && game.stageDef.byId[g.id]);
+      readout('hud-quest', goal ? goal.label + ' · ' + goal.progress + '/' + goal.target : '✓ Challenges complete');
+    }
+    showGoal();
+    game.listeners.push(event => {
+      if (app.simMode || !app.running || app.resultsOpen || app.finale || game.lastInputTick < 0) return;
+      if (event.kind !== 'absorb' && event.kind !== 'dust') return;
+      const id = game.objs[event.id].type.id;
+      if (game.timedOut && id === game.goalId) return;
+      const first = !book[page][id];
+      if (!Discoveries.collect(book, page, id)) return;
+      if (first) runFinds++;
+      writeStore(BOOK_KEY, JSON.stringify(book));
+      showGoal();
+      const earned = Discoveries.goals(book, page).find(g => g.id === id && g.done);
+      if (earned) {
+        showToast('✓ ' + earned.label);
+        app.audio.chime();
+      }
+    });
+  }
   const savedTimerMode = readStore(TIMER_KEY, '');
   app.timerMode = savedTimerMode === 'adult' ? 'long' :
     Object.hasOwn(TUNING.LEVEL_TIMERS, savedTimerMode) ? savedTimerMode : TUNING.LEVEL_TIMER_DEFAULT;
@@ -164,6 +232,10 @@ function boot() {
     const s=app.completedRun;app.resultsOpen=true;syncPause();
     if (!app.simMode) window.TwistyMetrics?.results('universe',6);
     for(const [id,value] of [['tornado-time',formatDuration(s.tornadoSeconds)],['blackhole-time',formatDuration(s.blackholeSeconds)],['total-time',formatDuration(s.totalSeconds)],['tornado-mass',formatPercent(s.tornadoPercent)],['blackhole-mass',formatPercent(s.blackholePercent)],['total-mass',formatPercent(s.totalPercent)]])document.getElementById('result-'+id).textContent=value;
+    const earned = Discoveries.goals(book, app.finishedWorld).filter(goal => goal.done).length;
+    const found = app.finishedFinds;
+    readout('run-discoveries', 'Collection book · ' + found + (found === 1 ? ' new find' : ' new finds') +
+      ' · ' + earned + '/3 goals in ' + Discoveries.worlds[app.finishedWorld].name);
     fillLevelTable(app.completedLevels||{});
     // The biggest black hole pulls you in on Long.
     document.getElementById('results-title').textContent = app.completedSwallowed ? 'Swallowed by the black hole!' : 'What a whirlwind!';
@@ -326,7 +398,7 @@ function boot() {
   window.addEventListener('mouseup', e => { if (mouseDown && e.button === 0) releaseInput(); });
   window.addEventListener('blur', releaseInput);
   document.addEventListener('gesturestart', e => e.preventDefault());
-  document.addEventListener('touchmove', e => { if (e.target !== canvas&&!e.target.closest('#results')) e.preventDefault(); }, touchOpts);
+  document.addEventListener('touchmove', e => { if (e.target !== canvas&&!e.target.closest('#results,.discovery-book')) e.preventDefault(); }, touchOpts);
 //#web
   const pauseButton = document.getElementById('web-pause');
   const pauseMenu = document.getElementById('pause-menu');
@@ -410,7 +482,7 @@ function boot() {
   function startLive() {
     app.resultsOpen=false;app.completedRun=null;results.classList.add('hidden');
     app.finale = null; setFade(0, false); if (app.R) app.R.setFinale(0);
-    try { if (!app.G || app.G.won || app.G.stage !== 'town' || app.G.colorId !== app.colorId || app.G.timerMode !== app.timerMode) { newGame((Date.now() % 100000) | 0, {}); app.winShown = false; } }
+    try { if (!app.G || app.G.won || app.G.stage !== 'town' || app.G.colorId !== app.colorId || app.G.timerMode !== app.timerMode || app.G.theme !== themeForLoop(app.loop)) { newGame((Date.now() % 100000) | 0, {}); app.winShown = false; } }
     catch (e) { console.error('start failed', e); showFailure('This viewer could not start 3D graphics (' + String(e && e.message || e).slice(0, 80) + ').'); return; }
     startEl.classList.add('hidden');
     pauseButton.classList.remove('hidden');
@@ -425,16 +497,16 @@ function boot() {
   // Start = pick a color. Five discs; tapping one is the single start tap.
   function pickFrom(e) { const d = e.target && e.target.closest ? e.target.closest('[data-color]') : null; if (d) app.colorId = d.getAttribute('data-color'); return !!d; }
 //#web
-  startEl.addEventListener('touchend', e => { if (e.target.closest('#metrics-parent,#timer-pick')) return; e.preventDefault(); if (app.simMode || !pickFrom(e)) return; startLive(); }, touchOpts);
+  startEl.addEventListener('touchend', e => { if (e.target.closest('#metrics-parent,#timer-pick,#world-book')) return; e.preventDefault(); if (app.simMode || !pickFrom(e)) return; startLive(); }, touchOpts);
 //#end
 //#ios
-  startEl.addEventListener('touchend', e => { if (e.target.closest('#ios-privacy,#timer-pick')) return; e.preventDefault(); if (app.simMode || !pickFrom(e)) return; startLive(); }, touchOpts);
+  startEl.addEventListener('touchend', e => { if (e.target.closest('#ios-privacy,#timer-pick,#world-book')) return; e.preventDefault(); if (app.simMode || !pickFrom(e)) return; startLive(); }, touchOpts);
 //#end
 //#web
-  startEl.addEventListener('click', e => { if (e.target.closest('#metrics-parent,#timer-pick') || app.simMode || !pickFrom(e)) return; startLive(); });
+  startEl.addEventListener('click', e => { if (e.target.closest('#metrics-parent,#timer-pick,#world-book') || app.simMode || !pickFrom(e)) return; startLive(); });
 //#end
 //#ios
-  startEl.addEventListener('click', e => { if (e.target.closest('#ios-privacy,#timer-pick') || app.simMode || !pickFrom(e)) return; startLive(); });
+  startEl.addEventListener('click', e => { if (e.target.closest('#ios-privacy,#timer-pick,#world-book') || app.simMode || !pickFrom(e)) return; startLive(); });
 //#end
   window.TwistyMetrics?.initUI();
 

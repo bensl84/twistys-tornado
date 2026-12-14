@@ -205,3 +205,67 @@ test('Short and Long finish all four stages and the finale within 15 minutes eve
     await browser.close();
   }
 });
+
+test('collection book keeps pickups and replays an earlier world without losing or skipping unlocks', { timeout: 120_000 }, async () => {
+  const browser = await playwright.chromium.launch({
+    ...(process.env.BROWSER_EXECUTABLE ? { executablePath: process.env.BROWSER_EXECUTABLE } : {}),
+    args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+  });
+  try {
+    const page = await browser.newPage({ viewport: { width: 320, height: 568 }, hasTouch: true,
+      isMobile: true, deviceScaleFactor: 0.5, offline: true, reducedMotion: 'reduce' });
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.addInitScript(installFrameClock);
+    await page.goto(url);
+    await page.evaluate(() => localStorage.setItem('twisty-loop-v1', '2'));
+    await page.reload();
+    const picker = page.locator('#world-book');
+    assert.match(await picker.innerText(), /Dino Valley/);
+    await picker.tap();
+    const book = page.getByRole('dialog', { name: 'Collection book' });
+    await book.getByRole('button', { name: 'Candy Town, locked' }).tap();
+    assert.equal(await book.locator('.book-choose').count(), 0);
+    await book.getByRole('button', { name: 'Animal Farm', exact: true }).tap();
+    await book.getByRole('button', { name: 'Choose Animal Farm' }).tap();
+    await page.locator('dialog.discovery-book').waitFor({ state: 'detached' });
+    await page.getByRole('button', { name: 'Start with a blue tornado' }).tap();
+    assert.equal(await page.evaluate(() => __app.G.theme), 'animals');
+    const snapshot = await page.evaluate(() => {
+      const game = __app.G;
+      const chicks = game.objs.filter(o => o.type.id === 'chick');
+      TornadoGame.finishAbsorb(game, chicks[0]);
+      const untouched = localStorage.getItem('twisty-book-v1');
+      document.querySelector('#c').dispatchEvent(new MouseEvent('mousedown', { button: 0, buttons: 1, clientX: 100, clientY: 128 }));
+      game.emit('pull', { id: chicks[1].id });
+      const partial = localStorage.getItem('twisty-book-v1');
+      TornadoGame.finishAbsorb(game, chicks[1]);
+      TornadoGame.finishAbsorb(game, chicks[1]);
+      const first = JSON.parse(localStorage.getItem('twisty-book-v1'))[1].chick;
+      for (const chick of chicks.slice(2, 5)) TornadoGame.finishAbsorb(game, chick);
+      const count = JSON.parse(localStorage.getItem('twisty-book-v1'))[1].chick;
+      __TUNING.FINALE_ZOOM_S = __TUNING.FINALE_DARK_S = __TUNING.FINALE_FLASH_S = 0.01;
+      __jumpStage('universe');
+      __finishStage();
+      __app.postWinSeconds = 3;
+      for (let i = 0; i < 6; i++) advanceFrame(50);
+      return { untouched, partial, first, count, unlocked: localStorage.getItem('twisty-loop-v1') };
+    });
+    assert.deepEqual(snapshot, { untouched: null, partial: null, first: 1, count: 4, unlocked: '2' });
+    await page.locator('#results-book').tap();
+    assert.match(await book.locator('.book-goal-done').innerText(), /4 chicks/);
+    await book.getByRole('button', { name: 'Choose Animal Farm' }).tap();
+    await page.locator('dialog.discovery-book').waitFor({ state: 'detached' });
+    assert.deepEqual(await page.evaluate(() => [__app.G.theme, __app.resultsOpen, __app.G.tick]), ['animals', false, 0]);
+    await page.reload();
+    await picker.tap();
+    await book.getByRole('button', { name: 'Animal Farm', exact: true }).tap();
+    assert.match(await book.locator('.book-discovered').first().innerText(), /Chick/);
+    await page.keyboard.press('Escape');
+    await page.locator('dialog.discovery-book').waitFor({ state: 'detached' });
+    assert.match(await picker.innerText(), /Dino Valley/);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});

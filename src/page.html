@@ -53,9 +53,10 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
 <!--#ios-->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:">
 <!--#end-->
-<meta name="twisty-build" content="2026-11-26-twisty-v21-run-lengths">
+<meta name="twisty-build" content="2026-12-14-twisty-v22-app-store">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <!--#web-->
+<meta name="apple-itunes-app" content="app-id=6838067563">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -66,6 +67,10 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
 <meta name="format-detection" content="telephone=no">
 <style>
 <!--#include style.css-->
+<!--#web-->
+  .ios-download { display:flex; align-items:center; justify-content:center; min-height:44px; margin:12px 0; padding:0 10px; border-radius:14px; background:#203f4c; color:#b5efca; text-align:center; font-size:15px; font-weight:700; touch-action:manipulation; }
+  .ios-download:focus-visible { outline:3px solid #ffd447; outline-offset:3px; }
+<!--#end-->
 <!--#ios-->
 <!--#include ios.css-->
 <!--#end-->
@@ -83,6 +88,9 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
       <div class="result-row"><h2>Tornado</h2><span id="result-tornado-time" class="time">0:00</span><span class="mass-label">Farm-city mass consumed</span><span id="result-tornado-mass" class="mass">0.0%</span></div>
       <div class="result-row"><h2>Black hole</h2><span id="result-blackhole-time" class="time">0:00</span><span class="mass-label">Game-universe mass consumed</span><span id="result-blackhole-mass" class="mass">0.0%</span></div>
       <div class="result-row"><h2>Total</h2><span id="result-total-time" class="time">0:00</span><span class="mass-label">Combined consumption score</span><span id="result-total-mass" class="mass">0.0%</span></div>
+<!--#web-->
+      <a class="ios-download" href="https://apps.apple.com/us/app/twistys-tornado/id6838067563" target="_blank" rel="noopener noreferrer">Get Twisty’s free on iPhone &amp; iPad ↗</a>
+<!--#end-->
       <div id="result-levels"><h2 id="result-levels-title">Level times</h2><table><thead><tr><th>Level</th><th>This run</th><th>Best</th></tr></thead><tbody id="result-levels-body"></tbody></table></div>
       <p id="result-clock-help"></p>
       <p class="note">Mass is estimated from object size in this game, not real-world measurements. The three space stages count equally; the combined score averages the farm-city and universe percentages. Time excludes overviews, background time and the ending animation.</p>

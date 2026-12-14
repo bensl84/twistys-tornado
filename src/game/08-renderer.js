@@ -397,11 +397,11 @@ function createRenderer(THREE, canvas, opts) {
         float billow = 0.5 + 0.5 * sin(ringArg + 0.65 * sin(spin * 3.0 + vY * 9.0));
         float rim = 1.0 - smoothstep(0.10, 0.78, vFacing);
         float crest = smoothstep(0.86, 0.99, vY);
-        float dens = 0.39 + 0.22 * billow + 0.26 * dust + 0.12 * rim;
+        float dens = 0.52 + 0.21 * billow + 0.18 * dust + 0.09 * rim;
         float edge = 1.0 - smoothstep(0.965, 1.0, vY);
         float base = smoothstep(0.0, 0.06, vY);
-        vec3 col = mix(uCore, uColor, 0.48 + 0.29 * billow + 0.21 * vY);
-        col = mix(col, vec3(0.93, 0.98, 1.0), 0.40 * dust + 0.21 * rim + 0.20 * crest);
+        vec3 col = mix(uCore, uColor, 0.29 + 0.47 * billow + 0.18 * vY);
+        col = mix(col, vec3(0.93, 0.98, 1.0), 0.47 * dust + 0.09 * rim + 0.15 * crest);
         float f = clamp((vFogDepth - uFog.x) / (uFog.y - uFog.x), 0.0, 1.0);
         col = mix(col, uSky, f);
         float silhouette = smoothstep(0.0,0.28,vFacing);
@@ -656,14 +656,14 @@ function createRenderer(THREE, canvas, opts) {
     }
   }
   let shadowsOn = true, stageId = 'town', envId = 'town';
-  const dustColor = new THREE.Color(0xa99c8a), dustCore = new THREE.Color(0x6a5f55), tmpC = new THREE.Color();
+  const dustColor = new THREE.Color(0xa99c8a), tmpC = new THREE.Color();
   function setColor(colorId) {
     const hex = (T.COLORS[colorId] !== undefined) ? T.COLORS[colorId] : T.COLORS.blue;
     tmpC.setHex(hex);
-    funnelUniforms.uColor.value.copy(dustColor).lerp(tmpC, Math.sqrt(T.COLOR_MIX));
-    funnelUniforms.uCore.value.copy(dustCore).lerp(tmpC, T.COLOR_MIX * 0.6);
+    funnelUniforms.uColor.value.copy(tmpC);
+    funnelUniforms.uCore.value.copy(tmpC).multiplyScalar(0.20);
     coreMat.uniforms.uColor.value.copy(dustColor).lerp(tmpC, T.COLOR_MIX * 0.8);
-    coreMat.uniforms.uCore.value.copy(dustCore).lerp(tmpC, T.COLOR_MIX * 0.5);
+    coreMat.uniforms.uCore.value.copy(tmpC).multiplyScalar(0.065);
     bhUniforms.uColor.value.setHex(hex);
     // a share of the orbiting chips take the color too
     const prng = mulberry32(77 + 1); const c = new THREE.Color();
@@ -699,10 +699,10 @@ function createRenderer(THREE, canvas, opts) {
   let skyDome;
   {
     const g = new THREE.SphereGeometry(1900, 16, 8);
-    const col = new Float32Array(g.attributes.position.count * 3); const top = new THREE.Color(0x6f9ccf), hor = new THREE.Color(0xd9e2ea);
+    const col = new Float32Array(g.attributes.position.count * 3); const top = new THREE.Color(0x6f9ccf), hor = new THREE.Color(ENVS.town.sky);
     for (let i = 0; i < g.attributes.position.count; i++) { const y = g.attributes.position.getY(i) / 1900; const c = hor.clone().lerp(top, clamp(y * 1.6, 0, 1)); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    const sky = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false })); sky.renderOrder = -10; scene.add(sky); skyDome = sky;
+    const sky = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, toneMapped: false, depthWrite: false })); sky.renderOrder = -10; scene.add(sky); skyDome = sky;
   }
 
   // ---- per-frame update from game state ----

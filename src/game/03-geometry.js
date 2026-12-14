@@ -98,6 +98,20 @@ function makeGeometryBuilders(THREE) {
   };
   // The white/instance color is 0xffffff so instanceColor tints it; fixed-color parts use their own color.
   const W = 0xffffff;
+  // The camera sees the back and both sides as often as the front.
+  // Thin panes merge into the existing instanced house mesh.
+  function houseWindows(halfWidth, halfDepth, floors) {
+    const glass = 0x38647e, trim = 0xffedc1;
+    for (const y of floors) for (const side of [-1, 1]) {
+      const x = side * (halfWidth + 0.02);
+      for (const z of [-1.8, 1.8]) {
+        box(0.08, 1.45, 1.45, glass, x, y, z);
+        box(0.13, 0.13, 1.8, trim, x, y - 0.74, z);
+      }
+      box(1.7, 1.45, 0.08, glass, side * 2.6, y, halfDepth + 0.02);
+      box(2, 0.13, 0.13, trim, side * 2.6, y - 0.74, halfDepth + 0.02);
+    }
+  }
   const builders = {
     leaf() {
       const g = new THREE.BufferGeometry();
@@ -150,6 +164,7 @@ function makeGeometryBuilders(THREE) {
     },
     tree() { cyl(0.32,0.5,4.0,7,0x5a4030,0,2.0,0); crown(3.65,W,-0.2,7.3,0,1.16,0.87,1.05); crown(1.9,W,2.1,7.8,-0.35,1,0.88,1); return merge(); },
     house() {
+      houseWindows(5, 4, [2.6]);
       box(10, 4.6, 8, W, 0, 2.3, 0); roof(10, 3.0, 8, 0x7d5a4e, 0, 4.6, 0, 0.5);
       box(1.0, 2.2, 1.0, 0x8a4a3a, 3.2, 6.3, 1.5);
       box(1.2, 2.2, 0.1, 0x3b2f22, 0, 1.1, -4.02); box(1.6, 1.3, 0.1, 0x9fc0d8, -3.2, 2.6, -4.02); box(1.6, 1.3, 0.1, 0x9fc0d8, 3.2, 2.6, -4.02);
@@ -158,6 +173,7 @@ function makeGeometryBuilders(THREE) {
     barn() { box(14, 7, 10, W, 0, 3.5, 0); roof(14, 4.5, 10, 0x9a9a94, 0, 7, 0, 0.5); box(3.0, 4.0, 0.15, 0x5a2a1e, 0, 2.0, -5.05); box(14.2, 0.9, 10.2, 0xf0f0f0, 0, 0.45, 0); return merge(); },
     silo() { cyl(3.4, 3.4, 16, 14, W, 0, 8, 0); sphere(3.4, 0x8a9096, 0, 16, 0, 1, 0.6, 1); box(0.4, 17, 0.4, 0x6f7377, 3.5, 8.5, 0); return merge(); },
     bighouse() {
+      houseWindows(5.5, 4.5, [2.6, 5.6]);
       box(11, 7.5, 9, W, 0, 3.75, 0); roof(11, 3.4, 9, 0x6e6a66, 0, 7.5, 0, 0.5);
       box(1.0, 2.4, 1.0, 0x8a4a3a, -3.6, 9.2, 1.0);
       box(1.2, 2.2, 0.1, 0x3b2f22, 0, 1.1, -4.52); for (const x of [-3.6, 3.6]) for (const y of [2.6, 5.6]) box(1.5, 1.3, 0.1, 0x9fc0d8, x, y, -4.52);

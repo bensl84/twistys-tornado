@@ -136,7 +136,8 @@ function boot() {
     function showGoal() {
       const goals = Discoveries.goals(book, page);
       const goal = goals.find(g => !g.done && game.stageDef.byId[g.id]);
-      readout('hud-quest', goal ? goal.label + ' · ' + goal.progress + '/' + goal.target : '✓ Challenges complete');
+      const complete = goals.every(g => g.done) ? '✓ Challenges complete' : '✓ Level challenge complete';
+      readout('hud-quest', goal ? goal.label + ' · ' + goal.progress + '/' + goal.target : complete);
     }
     showGoal();
     game.listeners.push(event => {

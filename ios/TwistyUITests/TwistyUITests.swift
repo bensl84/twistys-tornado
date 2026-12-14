@@ -2,6 +2,25 @@ import XCTest
 
 final class TwistyUITests: XCTestCase {
     @MainActor
+    func testCollectionBookAndWorldChoice() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        let book = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "collection book")).firstMatch
+        XCTAssertTrue(book.waitForExistence(timeout: 35), app.debugDescription)
+        book.tap()
+        let choose = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Choose ")).firstMatch
+        XCTAssertTrue(choose.waitForExistence(timeout: 8), app.debugDescription)
+        XCTAssertTrue(choose.isHittable)
+        screenshot("Collection book", app)
+        choose.tap()
+        let blue = app.buttons["Start with a blue tornado"]
+        XCTAssertTrue(blue.waitForExistence(timeout: 8))
+        blue.tap()
+        XCTAssertTrue(app.buttons["Pause game"].waitForExistence(timeout: 15))
+    }
+
+    @MainActor
     func testGameMenusAndSavedSettings() {
         continueAfterFailure = false
         let app = XCUIApplication()

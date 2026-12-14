@@ -264,6 +264,17 @@ test('collection book keeps pickups and replays an earlier world without losing 
     await page.keyboard.press('Escape');
     await page.locator('dialog.discovery-book').waitFor({ state: 'detached' });
     assert.match(await picker.innerText(), /Dino Valley/);
+    await page.getByRole('button', { name: 'Start with a blue tornado' }).tap();
+    const spaceGoal = await page.evaluate(() => {
+      __jumpStage('solar');
+      const game = __app.G;
+      document.querySelector('#c').dispatchEvent(new MouseEvent('mousedown', { button: 0, buttons: 1, clientX: 150, clientY: 280 }));
+      for (const rock of game.objs.filter(o => o.type.id === 'rock_s').slice(0, 4)) TornadoGame.finishAbsorb(game, rock);
+      const solar = document.getElementById('hud-quest').textContent;
+      __jumpStage('galaxy');
+      return [solar, document.getElementById('hud-quest').textContent];
+    });
+    assert.deepEqual(spaceGoal, ['✓ Level challenge complete', 'Catch 2 red dwarfs · 0/2']);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

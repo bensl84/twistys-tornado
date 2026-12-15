@@ -151,7 +151,9 @@ test('web pause, interrupted drags, and returning to the start screen', { timeou
   }
 });
 
-test('Short and Long finish all four stages and the finale within 15 minutes even with slow frames', { timeout: 120_000 }, async () => {
+// SwiftShader can take over two wall-clock minutes on hosted CPUs. The
+// in-game deadlines below use the independently controlled frame clock.
+test('Short and Long finish all four stages and the finale within 15 minutes even with slow frames', { timeout: 300_000 }, async () => {
   const browser = await playwright.chromium.launch({
     ...(process.env.BROWSER_EXECUTABLE ? { executablePath: process.env.BROWSER_EXECUTABLE } : {}),
     args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],

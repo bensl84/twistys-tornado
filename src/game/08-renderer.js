@@ -170,31 +170,73 @@ function createRenderer(THREE, canvas, opts) {
   // ---- ground ----
   const gtex = (() => {
     const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
-    g.fillStyle = '#789753'; g.fillRect(0, 0, 512, 512);
+    g.fillStyle = '#79ae69'; g.fillRect(0, 0, 512, 512);
     const prng = mulberry32(99);
     for (let i = 0; i < 5500; i++) { const x = prng() * 512, y = prng() * 512, r = 0.8 + prng() * 1.8; const v = prng(); g.fillStyle = v < 0.5 ? 'rgba(80,125,60,0.20)' : v < 0.8 ? 'rgba(150,170,95,0.16)' : 'rgba(130,105,70,0.12)'; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
     for (let i = 0; i < 3500; i++) { const x=prng()*512,y=prng()*512; g.strokeStyle=prng()<.5?'rgba(215,210,140,0.20)':'rgba(45,95,55,0.18)';g.lineWidth=.8;g.beginPath();g.moveTo(x,y);g.lineTo(x+(prng()-.5)*2,y-1-prng()*2);g.stroke(); }
     for (let i = 0; i < 16; i++) { const x = prng() * 512, y = prng() * 512, r = 15 + prng() * 35; g.fillStyle = 'rgba(130,115,70,0.055)'; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
+    // Bake clover and two-tone grass into the repeating meadow, with no per-frame work.
+    for (let i = 0; i < 310; i++) {
+      const x = 5 + prng() * 502, y = 5 + prng() * 502;
+      g.fillStyle = i % 4 ? 'rgba(31,99,61,.29)' : 'rgba(226,242,135,.53)';
+      g.beginPath();
+      g.moveTo(x - 4, y - 2); g.lineTo(x, y); g.lineTo(x + 3, y - 4);
+      g.lineTo(x + 1, y + 2); g.lineTo(x - 2, y + 2); g.fill();
+    }
+    for (let i = 0; i < 16; i++) {
+      const x = 6 + prng() * 500, y = 6 + prng() * 500;
+      for (let j = 0; j < 3; j++) {
+        g.fillStyle = j ? '#fff5c4' : '#ffd661';
+        g.beginPath(); g.arc(x + j * 3, y - (j % 2) * 3, 1.35, 0, TAU); g.fill();
+      }
+    }
     const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(60, 60); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
   })();
   const townGroup = new THREE.Group(); scene.add(townGroup);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), new THREE.MeshStandardMaterial({ map: gtex, color: 0xe6e6d6, roughness: 1, metalness: 0 }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), new THREE.MeshStandardMaterial({ map: gtex, color: 0xf2fff6, roughness: 1, metalness: 0 }));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; townGroup.add(ground);
   // roads + fields (flat decals)
   {
-    const roadMat = new THREE.MeshStandardMaterial({ color: 0x4d4b48, roughness: 1 });
-    const lineMat = new THREE.MeshBasicMaterial({ color: 0xd8c66a });
     const RS = T.ROAD_SPACING;
+    // One shared road surface. Leave gaps in the paint at intersections.
+    const strip = document.createElement('canvas');
+    strip.width = 2048; strip.height = 128;
+    const paint = strip.getContext('2d');
+    paint.fillStyle = '#545c69'; paint.fillRect(0, 0, strip.width, strip.height);
+    const shoulder = strip.width * T.ROAD_WIDTH / RS / 2;
+    paint.fillStyle = '#bab7a3';
+    for (const y of [0, 120]) paint.fillRect(shoulder, y, strip.width - 2 * shoulder, 8);
+    paint.fillStyle = '#fff5cf';
+    for (const y of [13, 112]) paint.fillRect(shoulder, y, strip.width - 2 * shoulder, 3);
+    paint.fillStyle = '#ffd458';
+    for (let x = 80; x < strip.width - 80; x += 64) paint.fillRect(x, 61, 32, 6);
+    const asphalt = new THREE.CanvasTexture(strip);
+    asphalt.colorSpace = THREE.SRGBColorSpace;
+    asphalt.wrapS = THREE.RepeatWrapping;
+    asphalt.repeat.x = 900 / RS;
+    asphalt.offset.x = -asphalt.repeat.x / 2;
+    asphalt.anisotropy = 8;
+    const roadMat = new THREE.MeshStandardMaterial({ map: asphalt, roughness: 1 });
+    const road = new THREE.PlaneGeometry(900, T.ROAD_WIDTH);
     for (let k = -2; k <= 2; k++) {
       for (const alongX of [true, false]) {
-        const r = new THREE.Mesh(new THREE.PlaneGeometry(alongX ? 900 : T.ROAD_WIDTH, alongX ? T.ROAD_WIDTH : 900), roadMat);
-        r.rotation.x = -Math.PI / 2; r.position.set(alongX ? 0 : k * RS, 0.03, alongX ? k * RS : 0); r.receiveShadow = true; townGroup.add(r);
-        const l = new THREE.Mesh(new THREE.PlaneGeometry(alongX ? 900 : 0.25, alongX ? 0.25 : 900), lineMat);
-        l.rotation.x = -Math.PI / 2; l.position.set(alongX ? 0 : k * RS, 0.04, alongX ? k * RS : 0); townGroup.add(l);
+        const r = new THREE.Mesh(road, roadMat);
+        r.rotation.x = -Math.PI / 2;
+        if (!alongX) r.rotation.z = Math.PI / 2;
+        r.position.set(alongX ? 0 : k * RS, 0.03, alongX ? k * RS : 0);
+        r.receiveShadow = true; townGroup.add(r);
       }
     }
-    const fieldMat = new THREE.MeshStandardMaterial({ color: 0xa88f4e, roughness: 1 });
-    const fieldMat2 = new THREE.MeshStandardMaterial({ color: 0x86a04a, roughness: 1 });
+    const rows = document.createElement('canvas');
+    rows.width = 128; rows.height = 8;
+    const crop = rows.getContext('2d');
+    crop.fillStyle = '#fff'; crop.fillRect(0, 0, 128, 8);
+    crop.fillStyle = '#ded4b8'; crop.fillRect(0, 0, 128, 3);
+    const furrows = new THREE.CanvasTexture(rows);
+    furrows.wrapT = THREE.RepeatWrapping; furrows.repeat.y = 20;
+    furrows.colorSpace = THREE.SRGBColorSpace;
+    const fieldMat = new THREE.MeshStandardMaterial({ color: 0xefbd64, map: furrows, roughness: 1 });
+    const fieldMat2 = new THREE.MeshStandardMaterial({ color: 0xadd257, map: furrows, roughness: 1 });
     const prng = mulberry32(5);
     for (let i = -3; i < 3; i++) for (let j = -3; j < 3; j++) { if (prng() < 0.45) continue; const cx = (i + 0.5) * RS, cz = (j + 0.5) * RS; const w = 40 + prng() * 40, h = 40 + prng() * 40; const f = new THREE.Mesh(new THREE.PlaneGeometry(w, h), prng() < 0.5 ? fieldMat : fieldMat2); f.rotation.x = -Math.PI / 2; f.position.set(cx + (prng() - 0.5) * 30, 0.02, cz + (prng() - 0.5) * 30); f.receiveShadow = true; townGroup.add(f); }
   }
@@ -351,15 +393,20 @@ function createRenderer(THREE, canvas, opts) {
         float offs2 = fract(sin(ringId2 * 78.233 + 3.1) * 43758.5453) * 6.2831853;
         float line2 = pow(0.5 + 0.5 * sin(ringArg2), 10.0) * smoothstep(0.4, 0.7, 0.5 + 0.5 * sin(spin * 3.0 - offs2));
         float dust = max(line, line2 * 0.6);
-        float dens = mix(0.18, 1.0, smoothstep(0.04, 0.5, dust));
-        float edge = 1.0 - smoothstep(0.75, 1.0, vY);
+        // Translucent body, sunlit curls and a pale crest keep the vortex legible at every size.
+        float billow = 0.5 + 0.5 * sin(ringArg + 0.65 * sin(spin * 3.0 + vY * 9.0));
+        float rim = 1.0 - smoothstep(0.10, 0.78, vFacing);
+        float crest = smoothstep(0.86, 0.99, vY);
+        float dens = 0.52 + 0.21 * billow + 0.18 * dust + 0.09 * rim;
+        float edge = 1.0 - smoothstep(0.965, 1.0, vY);
         float base = smoothstep(0.0, 0.06, vY);
-        vec3 col = mix(uCore, uColor, 0.48 + dust * 0.32);
-        col = mix(col, uColor * 1.15, pow(vY, 2.0) * 0.5);
+        vec3 col = mix(uCore, uColor, 0.29 + 0.47 * billow + 0.18 * vY);
+        col = mix(col, vec3(0.93, 0.98, 1.0), 0.47 * dust + 0.09 * rim + 0.15 * crest);
         float f = clamp((vFogDepth - uFog.x) / (uFog.y - uFog.x), 0.0, 1.0);
         col = mix(col, uSky, f);
         float silhouette = smoothstep(0.0,0.28,vFacing);
         gl_FragColor = vec4(col, uAlpha * dens * edge * base * silhouette);
+        #include <colorspace_fragment>
       }`,
   });
   const funnel = new THREE.Mesh(funnelGeo, funnelMat); funnel.frustumCulled = false; funnel.renderOrder = 5; scene.add(funnel);
@@ -609,14 +656,14 @@ function createRenderer(THREE, canvas, opts) {
     }
   }
   let shadowsOn = true, stageId = 'town', envId = 'town';
-  const dustColor = new THREE.Color(0xa99c8a), dustCore = new THREE.Color(0x6a5f55), tmpC = new THREE.Color();
+  const dustColor = new THREE.Color(0xa99c8a), tmpC = new THREE.Color();
   function setColor(colorId) {
     const hex = (T.COLORS[colorId] !== undefined) ? T.COLORS[colorId] : T.COLORS.blue;
     tmpC.setHex(hex);
-    funnelUniforms.uColor.value.copy(dustColor).lerp(tmpC, T.COLOR_MIX);
-    funnelUniforms.uCore.value.copy(dustCore).lerp(tmpC, T.COLOR_MIX * 0.6);
+    funnelUniforms.uColor.value.copy(tmpC);
+    funnelUniforms.uCore.value.copy(tmpC).multiplyScalar(0.20);
     coreMat.uniforms.uColor.value.copy(dustColor).lerp(tmpC, T.COLOR_MIX * 0.8);
-    coreMat.uniforms.uCore.value.copy(dustCore).lerp(tmpC, T.COLOR_MIX * 0.5);
+    coreMat.uniforms.uCore.value.copy(tmpC).multiplyScalar(0.065);
     bhUniforms.uColor.value.setHex(hex);
     // a share of the orbiting chips take the color too
     const prng = mulberry32(77 + 1); const c = new THREE.Color();
@@ -628,7 +675,7 @@ function createRenderer(THREE, canvas, opts) {
   const groundTint = { snow: 0xf1f6fb, candy: 0xf7cfe2 };
   function setTheme(theme) {
     const g = themeGround(theme), m = ground.material;
-    const wantMap = g ? null : gtex, wantColor = g ? groundTint[g] : 0xe6e6d6;
+    const wantMap = g ? null : gtex, wantColor = g ? groundTint[g] : 0xf2fff6;
     if (m.map !== wantMap) { m.map = wantMap; m.needsUpdate = true; }
     m.color.setHex(wantColor);
     // additive light vanishes on a white or pink ground, so light grounds get a solid orange column instead
@@ -652,10 +699,10 @@ function createRenderer(THREE, canvas, opts) {
   let skyDome;
   {
     const g = new THREE.SphereGeometry(1900, 16, 8);
-    const col = new Float32Array(g.attributes.position.count * 3); const top = new THREE.Color(0x6f9ccf), hor = new THREE.Color(0xd9e2ea);
+    const col = new Float32Array(g.attributes.position.count * 3); const top = new THREE.Color(0x6f9ccf), hor = new THREE.Color(ENVS.town.sky);
     for (let i = 0; i < g.attributes.position.count; i++) { const y = g.attributes.position.getY(i) / 1900; const c = hor.clone().lerp(top, clamp(y * 1.6, 0, 1)); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    const sky = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false })); sky.renderOrder = -10; scene.add(sky); skyDome = sky;
+    const sky = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, toneMapped: false, depthWrite: false })); sky.renderOrder = -10; scene.add(sky); skyDome = sky;
   }
 
   // ---- per-frame update from game state ----

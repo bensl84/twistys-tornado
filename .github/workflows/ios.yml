@@ -14,26 +14,32 @@ jobs:
   simulator:
     name: ${{ matrix.family }} Simulator
     runs-on: xcode-27
-    timeout-minutes: 25
+    timeout-minutes: 35
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     strategy:
       fail-fast: false
       matrix:
-        family: [iPhone, iPad]
+        include:
+          - family: iPhone
+            device: iPhone 17
+          - family: iPad
+            device: iPad (A16)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Select an installed simulator
+      - name: Boot a matching iOS 27.2 simulator before launching XCTest
         env:
-          DEVICE_FAMILY: ${{ matrix.family }}
+          DEVICE_NAME: ${{ matrix.device }}
         run: |
           xcodebuild -version
-          device_id="$(xcrun simctl list devices available --json | jq -er --arg prefix "$DEVICE_FAMILY" '
-            [.devices | to_entries[] | select(.key | contains(".iOS-"))]
-            | sort_by(.key) | reverse
-            | map(.value[]) | map(select(.name | startswith($prefix))) | first | .udid
-          ')"
+          device_id="$(xcrun simctl list devices available --json | jq -er --arg name "$DEVICE_NAME" '
+            .devices["com.apple.CoreSimulator.SimRuntime.iOS-27-2"][]
+            | select(.name == $name) | .udid')"
+          echo "Booting $DEVICE_NAME ($device_id)"
+          xcrun simctl bootstatus "$device_id" -b
           echo "TWISTY_SIMULATOR_ID=$device_id" >> "$GITHUB_ENV"
       - name: Play Twisty in Simulator
         run: |

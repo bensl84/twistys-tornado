@@ -75,10 +75,14 @@ final class TwistyUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(blue.waitForExistence(timeout: 35))
         XCTAssertTrue(unmute.waitForExistence(timeout: 5), app.debugDescription)
+        // Check the retained choice before time starts. A slow simulator may
+        // take more than five seconds to return the first gameplay snapshot.
+        XCTAssertTrue(app.staticTexts["Up to 3 min for the full run"].waitForExistence(timeout: 8))
         blue.tap()
         XCTAssertTrue(pause.waitForExistence(timeout: 15))
-        // A retained Short choice starts at 0:45.
-        let shortCountdown = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", ".*0:4[0-5].*")).firstMatch
+        let shortCountdown = app.staticTexts.matching(NSPredicate(
+            format: "label MATCHES %@", ".*Level time left 0:([0-3][0-9]|4[0-5]).*"
+        )).firstMatch
         XCTAssertTrue(shortCountdown.waitForExistence(timeout: 5), app.debugDescription)
         endActiveRun(app)
     }

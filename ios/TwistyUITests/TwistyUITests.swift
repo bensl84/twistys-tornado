@@ -20,6 +20,7 @@ final class TwistyUITests: XCTestCase {
         XCTAssertTrue(blue.waitForExistence(timeout: 8))
         blue.tap()
         XCTAssertTrue(app.buttons["Pause game"].waitForExistence(timeout: 15))
+        endActiveRun(app)
     }
 
     @MainActor
@@ -79,6 +80,17 @@ final class TwistyUITests: XCTestCase {
         // A retained Short choice starts at 0:45.
         let shortCountdown = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", ".*0:4[0-5].*")).firstMatch
         XCTAssertTrue(shortCountdown.waitForExistence(timeout: 5), app.debugDescription)
+        endActiveRun(app)
+    }
+
+    // Leave WebKit idle so the next launch never has to terminate a live WebGL run.
+    @MainActor
+    private func endActiveRun(_ app: XCUIApplication) {
+        app.buttons["Pause game"].tap()
+        let menu = app.alerts["Game paused"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 10))
+        menu.buttons["End this run"].tap()
+        XCTAssertTrue(app.buttons["Start with a blue tornado"].waitForExistence(timeout: 25))
     }
 
     @MainActor
@@ -96,7 +108,10 @@ final class TwistyUITests: XCTestCase {
         blue.tap()
 
         let backToStart = app.buttons["Back to start"]
-        XCTAssertTrue(backToStart.waitForExistence(timeout: 240))
+        // Avoid hundreds of accessibility snapshots during the unattended run.
+        // The results stay open until tapped. Keep the same 240-second budget.
+        Thread.sleep(forTimeInterval: 165)
+        XCTAssertTrue(backToStart.waitForExistence(timeout: 75))
         XCTAssertTrue(backToStart.isHittable)
         screenshot("Completed Short Run", app)
         backToStart.tap()

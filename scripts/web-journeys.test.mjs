@@ -282,3 +282,51 @@ test('collection book keeps pickups and replays an earlier world without losing 
     await browser.close();
   }
 });
+
+test('F5 collapses before solar arrival and steering restores the gameplay camera', {timeout: 150_000}, async () => {
+  const browser = await playwright.chromium.launch(process.env.BROWSER_EXECUTABLE
+    ? {executablePath:process.env.BROWSER_EXECUTABLE}
+    : {args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+  try {
+    const page = await browser.newPage({viewport:{width:740,height:420},deviceScaleFactor:.5,offline:true});
+    await page.addInitScript(installFrameClock);
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    for (const reduced of [false,true]) {
+      await page.emulateMedia({reducedMotion:reduced?'reduce':'no-preference'});
+      await page.goto(url);
+      await page.locator('[data-color="blue"]').click({force:true});
+      const phases = await page.evaluate(() => {
+        const {R} = __app, hole = R.scene.getObjectByName('Player black hole');
+        const infall = R.scene.getObjectByName('Infall');
+        function sample(ms) {
+          advanceFrame(ms);
+          const G = __app.G;
+          const cameraOffset = R.camera.position.distanceTo(G.camPos) / G.camDist;
+          return [G.stage,hole.visible,infall.visible,cameraOffset > .1];
+        }
+        __finishStage();
+        const lead = sample(3000);
+        const collapse = sample(2200);
+        advanceFrame(810);
+        const arrival = sample(700);
+        return [lead,collapse,arrival];
+      });
+      assert.deepEqual(phases,[
+        ['town',false,false,false],
+        ['town',true,!reduced,!reduced],
+        ['solar',true,!reduced,!reduced]
+      ]);
+      await page.mouse.move(370,240);
+      await page.mouse.down();
+      const resumed = await page.evaluate(() => {
+        advanceFrame(20);
+        const {G,R} = __app;
+        return [G.finger.down,R.scene.getObjectByName('Infall').visible,R.camera.position.distanceTo(G.camPos)<.001];
+      });
+      await page.mouse.up();
+      assert.deepEqual(resumed,[true,false,true]);
+    }
+    assert.deepEqual(errors,[]);
+  } finally { await browser.close(); }
+});

@@ -35,7 +35,8 @@ const TUNING = {
   BH_CORE: 0.9,              // Core radius = funnel radius * this.
   BH_Y: 1.2,                 // Core height above the plane = funnel radius * this.
   BH_DISK: 3.4,              // Accretion disk outer radius = funnel radius * this.
-  BH_TRANSFORM_S: 1.4,       // Seconds the tornado takes to collapse into the black hole on liftoff.
+  BH_TRANSFORM_S: 4.8,       // Spans the town celebration and solar arrival, with no extra game time.
+  BH_CROSSING: 0.55,         // Fraction of the shot before the camera reaches the core.
   // ---- Finale: dive into the black hole, out the other side, a new universe, back on Earth ----
   FINALE_ZOOM_S: 3.2,        // Seconds the camera takes to fall into the core.
   FINALE_DARK_S: 0.7,        // Seconds of black.

@@ -440,14 +440,20 @@ function createRenderer(THREE, canvas, opts) {
     fragmentShader: `
       uniform float uTime; uniform vec3 uColor; uniform vec3 uHot; uniform float uAlpha; varying vec2 vP;
       void main(){
-        float r = length(vP); float a = atan(vP.y, vP.x);
-        // unit disk: inner edge 0.3, outer 1.0; swirl bands drift inward with time
-        float inner = smoothstep(0.28, 0.36, r); float outer = 1.0 - smoothstep(0.62, 1.0, r);
-        float band = 0.55 + 0.45 * sin(a * 3.0 - uTime * 2.2 + r * 18.0);
-        float band2 = 0.6 + 0.4 * sin(a * 7.0 + uTime * 3.7 - r * 30.0);
-        float heat = 1.0 - smoothstep(0.3, 0.75, r);
-        vec3 col = mix(uColor, uHot, heat * heat) * (0.55 + 0.6 * band * band2);
-        gl_FragColor = vec4(col, uAlpha * inner * outer * (0.5 + 0.5 * band));
+        float r = length(vP);
+        if (r < 0.29) discard;
+        float a = atan(vP.y, vP.x);
+        float edge = smoothstep(0.29, 0.34, r) * (1.0 - smoothstep(0.68, 1.0, r));
+        // Differential rotation bends the streaks into tighter orbits near the core.
+        float phase = a - 0.46 * uTime + 5.0 * log(r);
+        float wake = sin(3.0 * phase + 0.7 * sin(2.0 * a + r * 17.0));
+        float stream = 0.5 + 0.5 * sin(7.0 * phase + 1.4 * wake + 0.8 * uTime);
+        float thread = 0.5 + 0.5 * sin(87.0 * r + 2.0 * a + wake + stream);
+        float flux = 0.38 + 0.17 * wake + 0.36 * stream + 0.38 * thread * thread;
+        vec3 gold = vec3(1.0, 0.54, 0.13);
+        vec3 col = mix(gold, uColor, smoothstep(0.40, 0.76, r + 0.05 * wake));
+        col = mix(col, uHot, 1.0 - smoothstep(0.34, 0.51, r));
+        gl_FragColor = vec4(col * flux, uAlpha * edge);
       }`,
   });
   const bhDisk = new THREE.Mesh(new THREE.CircleGeometry(1, 64), bhDiskMat); bhDisk.rotation.x = -Math.PI / 2 + 0.28; bhDisk.renderOrder = 7; bhDisk.frustumCulled = false; bhGroup.add(bhDisk);
@@ -456,7 +462,20 @@ function createRenderer(THREE, canvas, opts) {
     vertexShader: `varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `
       uniform vec3 uColor; uniform vec3 uHot; uniform float uAlpha; varying vec2 vP;
-      void main(){ float r = length(vP); float ring = exp(-pow((r - 0.5) * 9.0, 2.0)); float glow = exp(-pow(r * 2.0, 2.0)) * 0.35; gl_FragColor = vec4(mix(uColor, uHot, ring) * (ring + glow), uAlpha * (ring * 0.9 + glow)); }`,
+      void main(){
+        float r = length(vP);
+        // The camera-facing plane also serves the larger final goal silhouette.
+        float d = (r - 0.474) * 48.0;
+        float rim = 1.0 / (1.0 + d * d);
+        float upper = smoothstep(-0.05, 0.42, vP.y);
+        float arc = (r - 0.54 - 0.09 * upper) * 33.0;
+        float lens = upper / (1.0 + arc * arc);
+        float haze = (1.0 - smoothstep(0.43, 0.98, r)) * smoothstep(0.36, 0.46, r);
+        vec3 gold = vec3(1.0, 0.55, 0.15);
+        vec3 light = uHot * (1.24 * rim) + gold * (0.56 * lens + 0.21 * haze);
+        light += uColor * (0.32 * haze + 0.28 * lens);
+        gl_FragColor = vec4(light, uAlpha * smoothstep(0.35, 0.40, r));
+      }`,
   });
   const bhHalo = new THREE.Mesh(new THREE.CircleGeometry(1, 48), bhHaloMat); bhHalo.renderOrder = 8; bhHalo.frustumCulled = false; bhGroup.add(bhHalo);
   // the last goal's hot orange disk and photon ring (its black core is the goal's own instance, so they follow it in)
@@ -478,15 +497,39 @@ function createRenderer(THREE, canvas, opts) {
     holeRing.quaternion.copy(holeInvQ.copy(holeGroup.quaternion).invert()).multiply(camera.quaternion);
     holeUniforms.uTime.value = G.tick * DT * 1.2 * (1 + 2 * k);
   }
-  let form = 'tornado', transformT = 0;
+  let form = 'tornado';
   const bhCenter = new THREE.Vector3();
+  const infall = createInfall(THREE, scene);
+  const spaceHaze = new THREE.Color(0x08091e);
+  const smooth = THREE.MathUtils.smoothstep;
+  const travelOffset = new THREE.Vector3(), travelAim = new THREE.Vector3();
+  bhGroup.name = 'Player black hole';
   function setForm(f) {
-    if (f === form) return;
-    const wasTornado = form === 'tornado';
     form = f;
-    const bh = form === 'blackhole';
-    bhGroup.visible = bh; funnel.visible = !bh; core.visible = !bh;
-    transformT = (bh && wasTornado) ? T.BH_TRANSFORM_S : 0;
+    bhGroup.visible = f === 'blackhole';
+    funnel.visible = core.visible = !bhGroup.visible;
+  }
+
+  // Approach the event horizon from the same angle on both sides of the
+  // stage change. Log distance keeps the near end of the dolly legible.
+  function flyThrough(G, radius, progress) {
+    const crossing = T.BH_CROSSING;
+    const approach = progress < crossing;
+    const distance = approach ? progress / crossing : (1 - progress) / (1 - crossing);
+    const aim = smooth(distance, 0, .64);
+    // Linger on the disk, then cross its dark center quickly.
+    const zoom = .54 * smooth(distance, .12, .87) + .46 * distance ** 9;
+    const azimuth = (progress - crossing) * .95;
+    travelOffset.subVectors(camera.position, bhCenter);
+    const range = travelOffset.length();
+    const tilt = .075 + .14 * (1 - aim);
+    const horizontal = Math.cos(tilt);
+    travelOffset.normalize().lerp(travelAim.set(Math.sin(azimuth)*horizontal, Math.sin(tilt),
+      Math.cos(azimuth)*horizontal), aim).normalize();
+    const close = radius * T.BH_CORE * 1.16;
+    camera.position.copy(bhCenter).addScaledVector(travelOffset, range * Math.pow(close / range, zoom));
+    travelAim.set(G.focus.x, 0, G.focus.z).lerp(bhCenter, aim);
+    camera.lookAt(travelAim);
   }
 
   // ---- burst particles (dust, chips, confetti) ----
@@ -785,7 +828,7 @@ function createRenderer(THREE, canvas, opts) {
   const frustum = new THREE.Frustum(); const projView = new THREE.Matrix4(); const sph = new THREE.Sphere();
   function resize(w, h) { width = w; height = h; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 
-  function update(G, rdt) {
+  function update(G, rdt, travel = 0) {
     updateBeacon(G);
     overview=!!G.overview;
     const fr = G.funnelR(), fh = fr * T.FUNNEL_HEIGHT;
@@ -815,7 +858,7 @@ function createRenderer(THREE, canvas, opts) {
       if(child.userData.galaxyBackdrop){child.material.opacity=overview?1:Math.max(.22,clamp((G.camDist-1000)/5000,0,.55));child.rotation.z+=rdt*.025;}
       if(child.userData.galaxyStars)child.rotation.y+=rdt*.025;
     }
-    if (envId !== 'town') { const fogDistance=overview?camera.position.y:G.camDist;scene.fog.near = fogDistance * 40; scene.fog.far = fogDistance * 80; } else { scene.fog.near = G.camDist * T.FOG_NEAR_K; scene.fog.far = G.camDist * T.FOG_FAR_K; }
+    if (envId !== 'town') { scene.fog.color.setHex(ENVS[envId].sky); const fogDistance=overview?camera.position.y:G.camDist;scene.fog.near = fogDistance * 40; scene.fog.far = fogDistance * 80; } else { scene.fog.near = G.camDist * T.FOG_NEAR_K; scene.fog.far = G.camDist * T.FOG_FAR_K; }
     funnelUniforms.uFog.value.set(scene.fog.near, scene.fog.far); coreMat.uniforms.uFog.value.set(scene.fog.near, scene.fog.far);
     // sun + shadow frustum follow the tornado, sized to the view
     const sr = Math.max(30, G.camDist * 1.6);
@@ -835,21 +878,52 @@ function createRenderer(THREE, canvas, opts) {
     coreMat.uniforms.uScale.value.set(stormRadius * 0.55, fh * 0.9);
     funnel.position.set(G.pos.x, 0, G.pos.z); core.position.set(G.pos.x, 0, G.pos.z);
     const isBH = form === 'blackhole';
-    if (isBH) {
-      // collapse-in on liftoff: the funnel shrinks into the core while the disk spins up
-      if (transformT > 0) transformT = Math.max(0, transformT - rdt);
-      // 5-min ending: her black hole shrinks away as the big one pulls her in
-      const sw = (G.swallowT > 0 || G.swallowed) ? Math.max(0.03, 1 - easeIn(G.swallowK)) : 1;
-      const k = 1 - transformT / T.BH_TRANSFORM_S; const grow = easeOut(k) * sw;
-      funnel.visible = transformT > 0; core.visible = transformT > 0;
-      if (transformT > 0) { const sq = 1 - k; for (const u of [funnelUniforms, coreMat.uniforms]) { u.uScale.value.set(fr * sq, fh * (0.2 + 0.8 * sq)); u.uAlpha.value = 0.66 * sq; } }
-      bhCenter.set(G.pos.x + prevLeanX * 0.15, fr * T.BH_Y, G.pos.z + prevLeanZ * 0.15);
-      bhCore.position.copy(bhCenter); bhCore.scale.setScalar(Math.max(0.001, fr * T.BH_CORE * grow));
-      bhDisk.position.copy(bhCenter); bhDisk.scale.setScalar(Math.max(0.001, fr * T.BH_DISK * (0.3 + 0.7 * grow)));
-      bhDisk.rotation.z = -G.tick * DT * T.SPIN * 0.9;
-      bhHalo.position.copy(bhCenter); bhHalo.scale.setScalar(Math.max(0.001, fr * T.BH_CORE * 2.6 * grow)); bhHalo.quaternion.copy(camera.quaternion);
-      bhUniforms.uTime.value = G.tick * DT * T.SPIN; bhUniforms.uAlpha.value = 0.6 + 0.4 * grow;
-    } else { funnelUniforms.uAlpha.value = 0.66; coreMat.uniforms.uAlpha.value = 0.92; }
+    // Collapse the real funnel over town. Its airborne debris flattens
+    // into the same orbit that surrounds the new player in space.
+    const shot = reducedMotion?.matches ? 0 : travel;
+    const fold = isBH ? 1 : smooth(travel, .015, .43);
+    // Sink the farm into dusk and bring the orbital field out of the
+    // same indigo haze. Keep the rim and the moving stars self-lit.
+    if (shot) {
+      const night = isBH ? 1 - smooth(shot, .72, .99) : smooth(shot, .16, .49);
+      scene.fog.color.lerp(spaceHaze, night);
+      if (!isBH) skyDome.material.color.lerp(spaceHaze, night);
+      const depth = isBH ? 3 : 9;
+      scene.fog.near *= (1 - night) ** 6;
+      scene.fog.far = lerp(fr * depth, scene.fog.far, (1 - night) ** 6);
+    }
+    const liveCore = isBH || fold > 0;
+    funnel.visible = core.visible = fold < 1;
+    bhGroup.visible = liveCore;
+    funnelUniforms.uAlpha.value = .66 * (1 - fold);
+    coreMat.uniforms.uAlpha.value = .92 * (1 - fold);
+    if (!isBH && fold > 0) {
+      for (const u of [funnelUniforms, coreMat.uniforms]) {
+        u.uScale.value.x *= 1 - .8 * fold;
+        u.uScale.value.y *= 1 - .96 * fold;
+        u.uLean.value.multiplyScalar(1 - fold);
+      }
+      funnel.position.y = core.position.y = fr * T.BH_Y * fold;
+      wind.material.opacity *= 1 - fold;
+      bolt.visible = false;
+    }
+    if (liveCore) {
+      const sw = (G.swallowT > 0 || G.swallowed) ? Math.max(.03, 1 - easeIn(G.swallowK)) : 1;
+      const grow = fold * sw;
+      bhCenter.set(G.pos.x + prevLeanX * .15, fr * T.BH_Y, G.pos.z + prevLeanZ * .15);
+      if (shot) flyThrough(G, fr, shot);
+      bhCore.position.copy(bhCenter); bhCore.scale.setScalar(Math.max(.001, fr * T.BH_CORE * grow));
+      bhDisk.position.copy(bhCenter); bhDisk.scale.setScalar(Math.max(.001, fr * T.BH_DISK * grow));
+      bhDisk.rotation.z = -G.tick * DT * T.SPIN * .9;
+      bhHalo.position.copy(bhCenter); bhHalo.scale.setScalar(Math.max(.001, fr * T.BH_CORE * 2.18 * grow));
+      bhHalo.quaternion.copy(camera.quaternion);
+      bhUniforms.uTime.value = G.tick * DT * T.SPIN;
+      bhUniforms.uAlpha.value = fold * (.6 + .4 * sw);
+    }
+    if (shot) {
+      if (!liveCore) bhCenter.set(G.pos.x, fr * T.BH_Y, G.pos.z);
+      infall.update(bhCenter, fr, shot, bhUniforms.uColor.value, camera);
+    } else infall.reset();
     updateFinalHole(G);
     // finale: fall into the core
     if (finaleK > 0) {
@@ -861,6 +935,8 @@ function createRenderer(THREE, canvas, opts) {
     blob.position.set(G.pos.x, 0.05, G.pos.z); blob.scale.setScalar(fr * 1.6);
     // debris ring (tornado: climbs the funnel; black hole: flat streaks circling the disk, fastest at the inner edge)
     const rt = G.tick * DT * T.SPIN;
+    const chipScale = shot ? 1 - smooth(shot, .15, .34) + smooth(shot, .78, 1) : 1;
+    ring.visible = chipScale > 0;
     for (let i = 0; i < RN; i++) {
       const d = ringData[i];
       let a, rr, y, lx, lz;
@@ -873,8 +949,13 @@ function createRenderer(THREE, canvas, opts) {
         y = d.h * fh * 0.85 + 0.2 + Math.sin(rt * 2 + d.spin) * 0.3 * fr;
         lx = prevLeanX * d.h * d.h; lz = prevLeanZ * d.h * d.h;
       }
+      if (!isBH && fold > 0) {
+        rr = lerp(rr, fr * (.9 + 2.6 * d.h), fold);
+        y = lerp(y, fr * T.BH_Y - rr * .28 * Math.sin(a), fold);
+        lx *= 1 - fold; lz *= 1 - fold;
+      }
       dummy.position.set(G.pos.x + Math.cos(a) * rr + lx, y, G.pos.z + Math.sin(a) * rr + lz);
-      const cs = d.s * (1 + .65 * storm) * (0.5 + Math.pow(fr, 0.8) * 0.8);
+      const cs = chipScale * d.s * (1 + .65 * storm) * (0.5 + Math.pow(fr, 0.8) * 0.8);
       if (isBH) { dummy.rotation.set(rt * 3 + d.spin, a, d.spin); dummy.scale.setScalar(cs); }
       else {
         // around the tornado each chip is a thin horizontal streak lying along its orbit: spinning lines, not balls
@@ -982,7 +1063,7 @@ function createRenderer(THREE, canvas, opts) {
       emitParticles(600, G.pos.x, fr * 4, G.pos.z, 30 + fr * 6, 12 + fr * 3, 0.25 + fr * 0.035, [0xff4b6e, 0xffd447, 0x47d1ff, 0x9dff7a, 0xffffff, 0xff8a3a], false, 5);
       funnelUniforms.uColor.value.setHex(0xffd27a); coreMat.uniforms.uColor.value.setHex(0xe0a040);
       if (form === 'blackhole') bhUniforms.uColor.value.setHex(0xffd27a);
-    } else if (e.kind === 'stage') {
+    } else if (e.kind === 'stage' && e.stage !== 'solar') {
       // liftoff / new stage: a burst in her color around the player
       emitParticles(300, G.pos.x, fr * 0.8, G.pos.z, 8 + fr * 3, 4 + fr * 2, 0.12 + fr * 0.1, [T.COLORS[G.colorId] || 0xffffff, 0xffffff, 0xffd447], form === 'blackhole', 2.0);
     }
@@ -1012,7 +1093,7 @@ function createRenderer(THREE, canvas, opts) {
     for(const {o,matrix} of planetMatrices){o.mesh.setMatrixAt(o.inst,matrix);o.mesh.instanceMatrix.needsUpdate=true;}
     for(const {mesh,matrix} of ringMatrices){mesh.matrix.copy(matrix);mesh.matrixWorldNeedsUpdate=true;}
   }
-  function reset() { fragments.reset(); funnelUniforms.uColor.value.copy(dustColor); coreMat.uniforms.uColor.value.setHex(0x7d7267); for (let i = 0; i < PN; i++) P.life[i] = 0; rattling.length = 0; finaleK = 0; }
+  function reset() { infall.reset(); fragments.reset(); funnelUniforms.uColor.value.copy(dustColor); coreMat.uniforms.uColor.value.setHex(0x7d7267); for (let i = 0; i < PN; i++) P.life[i] = 0; rattling.length = 0; finaleK = 0; }
   return { renderer, scene, camera, buildObjects, update, render, resize, onEvent, objectVisible, reset, setEnvironment, setTheme, setColor, setForm, setFinale, get form() { return form; }, get width() { return width; }, get height() { return height; } };
 }
 

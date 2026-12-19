@@ -109,8 +109,20 @@ function createAudio() {
       else if (e.kind === 'sway') thump(0.03 + 0.02 * Math.min(1, e.size / G.power), 0.12, 1200);
     } catch (err) { /* audio is optional */ }
   }
-  function update(G) {
+  let lastTravel = 0;
+  function update(G, travel = 0) {
     if (!enabled || !ctx) return;
+    // Trigger once at each landmark. Both voices use the existing mute/pause bus.
+    if (travel > 0 && !lastTravel && G.stage === 'town') {
+      tone(370, 2.5, 'sine', .11, 46);
+      tone(555, 2.1, 'sine', .05, 69);
+    }
+    if (travel >= TUNING.BH_CROSSING && lastTravel < TUNING.BH_CROSSING) {
+      thump(.48, 1.4, 118);
+      tone(220, 1.8, 'sine', .14, 660);
+      tone(330, 1.6, 'sine', .08, 990);
+    }
+    lastTravel = travel;
     const p01 = clamp(Math.log(G.power / TUNING.START_POWER) / Math.log(28 / TUNING.START_POWER), 0, 1);
     const spd = clamp(G.speed / (TUNING.MAX_SPEED * G.speedScale()), 0, 1);
     windFilter.frequency.value = lerp(TUNING.WIND_CUTOFF_MAX, TUNING.WIND_CUTOFF_MIN, p01) * (1 + spd * 0.6);

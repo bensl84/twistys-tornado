@@ -757,6 +757,7 @@ function createRenderer(THREE, canvas, opts) {
   // F5 wind bands share one static mesh in funnel-radius units. Taper
   // both ends of each strip so the gaps still reveal the town behind it.
   const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  let tides;
   const stormSun = new THREE.Color(0xa7b5fc), stormFill = new THREE.Color(0x9eace9);
   const stormFog = new THREE.Color(0x596981), stormSky = new THREE.Color(0x59658a);
   const wind = (() => {
@@ -965,8 +966,10 @@ function createRenderer(THREE, canvas, opts) {
       dummy.updateMatrix(); ring.setMatrixAt(i, dummy.matrix);
     }
     ring.instanceMatrix.needsUpdate = true;
+    if (G.stage === 'solar') tides?.update(G, rdt, bhCenter);
     // absorbing objects: anticipation (lift + shake), then spiral in, shrink, tumble
     for (const o of G.absorbing) {
+      if (G.stage === 'solar' && tides?.active(o)) { hideInstance(o); continue; }
       // The detached halves and wall panels replace the solid house during pickup.
       if (G.stage === 'town' && fragments.replacesBuilding(o)) { hideInstance(o); continue; }
       const t = o.absorbT, ant = T.SPIRAL_ANTICIPATION;
@@ -998,7 +1001,7 @@ function createRenderer(THREE, canvas, opts) {
     for (const o of rattling) { const age = (G.tick * DT) - o.rattleTick; if (o.state !== 0 || age > 0.5) { if (o.state === 0) setInstance(o, o.x, 0, o.z, o.ry, 0, 0, o.scale); continue; } const k = (1 - age / 0.5) * (o.rattleAmp || 1); setInstance(o, o.x + Math.sin(age * 60) * 0.03 * o.size * k, 0, o.z, o.ry + Math.sin(age * 45) * 0.05 * k, Math.sin(age * 50) * 0.06 * k, 0, o.scale); }
     for (let i = rattling.length - 1; i >= 0; i--) if (o_age(rattling[i], G) > 0.5 || rattling[i].state !== 0) rattling.splice(i, 1);
     updateParticles(rdt, G.pos.x, G.pos.z, fr, fh);
-    for(const entry of companions){entry.mesh.visible=entry.o.state!==2;entry.o.mesh.getMatrixAt(entry.o.inst,entry.mesh.matrix);entry.mesh.matrixWorldNeedsUpdate=true;}
+    for(const entry of companions){entry.mesh.visible=entry.o.state!==2 && !tides?.active(entry.o);entry.o.mesh.getMatrixAt(entry.o.inst,entry.mesh.matrix);entry.mesh.matrixWorldNeedsUpdate=true;}
     // visibility frustum (for telemetry)
     camera.updateMatrixWorld(); projView.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(projView);
   }
@@ -1028,6 +1031,10 @@ function createRenderer(THREE, canvas, opts) {
   // react to game events (visual side only)
   function onEvent(e, G) {
     fragments.onEvent(e, G);
+    if (e.kind === 'pull' && G.stage === 'solar' && G.objs[e.id].orbit && !reducedMotion?.matches) {
+      tides ??= createTides(THREE, scene, reducedMotion);
+      tides.pull(e, G);
+    }
     const fr = G.funnelR();
     if (e.kind === 'absorb') {
       const o = G.objs[e.id]; hideInstance(o);
@@ -1093,7 +1100,7 @@ function createRenderer(THREE, canvas, opts) {
     for(const {o,matrix} of planetMatrices){o.mesh.setMatrixAt(o.inst,matrix);o.mesh.instanceMatrix.needsUpdate=true;}
     for(const {mesh,matrix} of ringMatrices){mesh.matrix.copy(matrix);mesh.matrixWorldNeedsUpdate=true;}
   }
-  function reset() { infall.reset(); fragments.reset(); funnelUniforms.uColor.value.copy(dustColor); coreMat.uniforms.uColor.value.setHex(0x7d7267); for (let i = 0; i < PN; i++) P.life[i] = 0; rattling.length = 0; finaleK = 0; }
+  function reset() { tides?.reset(); infall.reset(); fragments.reset(); funnelUniforms.uColor.value.copy(dustColor); coreMat.uniforms.uColor.value.setHex(0x7d7267); for (let i = 0; i < PN; i++) P.life[i] = 0; rattling.length = 0; finaleK = 0; }
   return { renderer, scene, camera, buildObjects, update, render, resize, onEvent, objectVisible, reset, setEnvironment, setTheme, setColor, setForm, setFinale, get form() { return form; }, get width() { return width; }, get height() { return height; } };
 }
 

@@ -94,6 +94,40 @@ try{
   check('Storm clears in space and on replay ('+(reduced?'reduced':'full')+')',reset.space&&reset.town&&reset.fog===storm.initialFog,reset);
  }
  await page.emulateMedia({reducedMotion:'no-preference'});
+ // Trigger real collisions at each planet. The map pauses the active
+ // breakup, and returning to town must retire any unfinished fragments.
+ for (const reduced of [false,true]) {
+  await page.emulateMedia({reducedMotion:reduced?'reduce':'no-preference'});
+  const results=await page.evaluate(reduced=>{
+   const ids=['saturn','uranus','earth','jupiter','neptune','mars','mercury','venus'];
+   return ids.map(id=>{
+    __jumpStage('solar');
+    const {G,R}=__app,o=G.orbiters.find(o=>o.type.id===id);
+    G.power=o.size*1.04;
+    // Seed 1 has a larger obstacle immediately west of Venus.
+    G.pos.x=o.x+o.size*(id==='venus'?1.4:-1.4);G.pos.z=o.z;
+    TornadoGame.stepGame(G);
+    const mesh=R.scene.getObjectByName('Tidal breakup '+id);
+    const pulled=o.state===1;
+    for(let i=0;i<7;i++) R.update(G,.1);
+    R.render();
+    const shown=!!mesh?.visible;
+    const textured=!shown||mesh.material.uniforms.surface.value===o.mesh.material.map;
+    const age=mesh?.material.uniforms.age.value;
+    G.overview=true;R.update(G,.1);R.render();
+    const paused=!mesh?.visible&&age===mesh?.material.uniforms.age.value;
+    G.overview=false;R.update(G,0);
+    const resumed=!!mesh?.visible===shown;
+    for(let i=0;i<240&&o.state===1;i++) TornadoGame.stepGame(G);
+    for(let i=0;i<20;i++) R.update(G,.1);
+    const events=G.events.filter(e=>e.id===o.id&&['dust','absorb'].includes(e.kind));
+    return {id,pass:pulled&&shown!==reduced&&textured&&paused&&resumed&&
+      o.state===2&&events.length===1&&!mesh?.visible};
+   });
+  },reduced);
+  check('Eight planet pickups, map pause and cleanup ('+(reduced?'reduced':'full')+')',results.every(r=>r.pass),results);
+ }
+ await page.emulateMedia({reducedMotion:'no-preference'});
  const cycles=[];
  for(let cycle=0;cycle<3;cycle++){
   const memory={};for(const stage of ['town','solar','galaxy','universe']){memory[stage]=await page.evaluate(stage=>{__jumpStage(stage);__app.R.update(__app.G,0);__app.R.render();return {...__app.R.renderer.info.memory};},stage);}cycles.push(memory);

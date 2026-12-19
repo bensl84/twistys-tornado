@@ -1,0 +1,32 @@
+{
+  admin off
+  log {
+    output discard
+  }
+}
+{$METRICS_HOST} {
+  header {
+    Cache-Control "no-store"
+    X-Content-Type-Options "nosniff"
+    -Server
+  }
+  @intake {
+    path /v1/events
+    method POST
+  }
+  handle @intake {
+    reverse_proxy collector:8788 {
+      header_up -X-Forwarded-For
+      header_up -Forwarded
+      header_up -X-Real-IP
+      header_up -Cookie
+      header_up -Authorization
+    }
+  }
+  handle /health {
+    reverse_proxy collector:8788
+  }
+  handle {
+    respond "Not found" 404
+  }
+}

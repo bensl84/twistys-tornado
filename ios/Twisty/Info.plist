@@ -20,6 +20,8 @@
     <string>$(CURRENT_PROJECT_VERSION)</string>
     <key>ITSAppUsesNonExemptEncryption</key>
     <false/>
+    <key>TwistyMetricsEndpoint</key>
+    <string>$(TWISTY_METRICS_ENDPOINT)</string>
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.games</string>
     <key>UIApplicationSceneManifest</key>

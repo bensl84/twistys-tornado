@@ -22,7 +22,7 @@ test('actual browser counts first input, finale and actual replay', {timeout:900
   let browser;
   try{
     await Promise.all([new Promise(resolve=>metrics.server.listen(8787,'127.0.0.1',resolve)),new Promise(resolve=>web.listen(8000,'127.0.0.1',resolve))]);
-    browser=await playwright.chromium.launch({headless:true,executablePath:process.env.BROWSER_EXECUTABLE||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+    browser=await playwright.chromium.launch({headless:true,...(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{}),args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
     const context=await browser.newContext({viewport:{width:1000,height:700}});
     const page=await context.newPage();
     await page.goto('http://127.0.0.1:8000/');

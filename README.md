@@ -79,7 +79,7 @@ Every trip through the black hole lands in a town with one new kind of thing mix
 - `package.json` / `package-lock.json` — pins Playwright 1.56.1 for the browser tests and `sim.mjs`.
 - `.github/workflows/ci.yml` — on every pull request and push to `main`: build check, unit tests, truth audit, context-loss browser test and the logic gates.
 - `sim.mjs` — Playwright runner for deterministic offline simulation and acceptance gates.
-- `sw.js` — cache-first service worker. This branch's cache build is `2026-12-19-twisty-v27-tides`.
+- `sw.js` — cache-first service worker. This branch's cache build is `2026-12-19-twisty-v28-analytics`.
 - `manifest.webmanifest` and `icon-*.png` — install metadata and icons, linked from the page head.
 - `docs/screenshot.png` — v9 smoothing reference screenshot, with a fixed close-view camera; unchanged geometry in v10, before the timer HUD.
 - `docs/audit.md` — the last full repository and product audit (v10 baseline).
@@ -94,11 +94,11 @@ Every trip through the black hole lands in a town with one new kind of thing mix
 - `scripts/graphics-gate.mjs` and `docs/graphics-exit-gate.md` — repeatable browser graphics checks and the acceptance contract.
 - `scripts/truth_audit.rb` — documentation classification and local-link check, copied from truth-audit skill version 2.0.0.
 - `metrics-client.js` and `metrics-config.js` — optional first-party web play milestones. The published-site endpoint is empty, so this branch does not send public play data.
-- `metrics/` — local SQL collector, private dashboard, synthetic demo generator and integration checks. The server deliberately binds only to loopback and has no production deployment adapter yet.
+- `metrics/` — SQL collector, private dashboard, synthetic demo generator and integration checks. The collector binds only to loopback and supports an optional native pilot behind a first-party HTTPS reverse proxy.
 
-## Web metrics local preview
+## Gameplay metrics backlog and local preview
 
-The first metrics release measures participating **runs**, not unique children. It records a page load when an existing metrics preference is present, actual first gameplay input, first completed absorption, stage/tier milestones, stage goals, results and actual replay starts. The finale rebuilds a new town before results; that rebuild does not count as a new run. Dashboard percentages use run starts for their denominator, group later milestones by the original run-start day/build and mark recent counts provisional while offline events may still arrive. A new player preference chosen during a visit does not retroactively create an eligible load. This cannot measure overall traffic, opt-in rate or return visits across days.
+The first metrics release measures participating **runs**, not unique children. It records a page load when an existing metrics preference is present, actual first gameplay input, first completed absorption, active playtime checkpoints every 15 seconds, stage and tier milestones, stage goals, challenge completions, results and actual replay starts. The finale rebuilds a new town before results; that rebuild does not count as a new run. Dashboard percentages use run starts for their denominator, group later milestones by the original run-start day/build and mark recent counts provisional while offline events may still arrive. A new player preference chosen during a visit does not retroactively create an eligible load. This cannot measure overall traffic, opt-in rate or return visits across days.
 
 The public GitHub Pages endpoint in `metrics-config.js` is intentionally unset. To inspect the working local preview, use Node.js 24, two terminals and a locally generated admin password. Keep the password out of source files. The demo generator refuses to overwrite an existing demo database.
 
@@ -118,7 +118,7 @@ In the second terminal, from the repository root:
 python -m http.server 8000 --bind 127.0.0.1
 ```
 
-Open `http://127.0.0.1:8787/` for the private dashboard and `http://127.0.0.1:8000/` for the game. On the start screen, **Local test metrics** can opt into collection on this computer. Turning it off clears pending browser records. The game continues if the collector is unavailable. The dashboard uses Basic authentication on loopback for local preview; this client rejects non-loopback endpoints. A public pilot requires a separately reviewed parent participation flow, HTTPS host and authentication method.
+Open `http://127.0.0.1:8787/` for the private dashboard and `http://127.0.0.1:8000/` for the game. On the start screen, **Local test metrics** can opt into collection on this computer. Turning it off clears pending browser records. The game continues if the collector is unavailable. The dashboard uses Basic authentication on loopback for local preview; this client rejects non-loopback endpoints. The web collector remains a loopback preview. The native pilot configuration is documented below.
 
 Tests: `node --test scripts/*.test.mjs metrics/server.test.mjs`. To run the actual browser test and existing simulation/graphics gates, set `PLAYWRIGHT_PATH` to an installed Playwright package. If its bundled browser is unavailable, set `BROWSER_EXECUTABLE` to a local Chrome executable. The browser test uses ports 8000 and 8787 and keeps its synthetic database temporary.
 
@@ -195,9 +195,28 @@ The 2026-09-15 source checks do not establish physical-iPad readiness. A complet
 
 Open [the Xcode project](ios/Twisty.xcodeproj) and select the shared Twisty scheme. It targets iOS and iPadOS 17 or later. The resource build uses Node.js 22 or later. For a Node binary outside the normal system and Homebrew paths, pass an absolute `TWISTY_NODE` build setting.
 
-The app packages the same game from `src/` as an offline resource. Its WebKit view opens only that bundled file. The app includes a native pause menu and keeps sound, timer, best times and unlocked worlds in local app preferences. The iOS build excludes the website’s metrics scripts, install metadata and service worker.
+The app packages the same game from `src/` as an offline resource. Its WebKit view opens only that bundled file. The app includes a native pause menu and keeps sound, timer, best times and unlocked worlds in local app preferences. The iOS build bundles the shared metrics client, excludes website-only install metadata and service worker, and keeps network collection disabled unless the native pilot endpoint is configured.
 
 The iOS CI workflow runs the app’s startup, pause and persistence smoke test on iPhone and iPad simulators. The [graphics exit gate](docs/graphics-exit-gate.md) documents the separate physical iPad playthrough and performance evidence required to validate the game on device. Version 1.0 uses the app identifier `com.benleonard.twistystornado`. See the [support](#iphone-and-ipad-support) and [privacy policy](#privacy-policy-for-the-ios-app) for the iOS app.
+
+## Native analytics pilot (next update)
+
+The backlog branch includes the iOS-to-collector transport, local queue, privacy control and dashboard. The default build has an empty `TWISTY_METRICS_ENDPOINT` setting. The app still plays entirely offline; it never contacts the collector without both a configured HTTPS endpoint and an enabled participation setting.
+
+To evaluate a pilot in a controlled environment, run Node 22 or later with:
+
+- `METRICS_NATIVE_PILOT=1`
+- `METRICS_DB_PATH` set to a persistent, access-restricted SQLite path
+- `METRICS_ADMIN_USER` and a generated `METRICS_ADMIN_PASSWORD` of at least 24 characters kept outside the repository
+- `node metrics/server.mjs`
+
+The service listens on `127.0.0.1:8787`. Configure a trusted HTTPS reverse proxy for the first-party `/v1/events` route. Protect the dashboard and its API behind private access and the application's admin credentials; do not expose the raw HTTP listener. Avoid request-body and client-address logging and limit public intake at the proxy. The native app uses an ephemeral URL session, sends only to the configured HTTPS endpoint, declines redirects, and never transmits the collection book or a persistent player/device identifier. Public ingestion is rate limited and schema validated, but a client can submit fabricated events, so treat aggregate counts as approximate.
+
+For a configured test build, supply `TWISTY_METRICS_ENDPOINT=https://<first-party-host>/v1/events` as an Xcode build setting. The Privacy screen exposes a participation confirmation in that build. It is an initial adult-facing control, and the appropriate parent participation/consent approach, privacy policy, App Store privacy disclosures, hosting and physical-device HTTPS delivery must be reviewed and verified before enabling it for real players. Increment the notice version if participation terms change.
+
+The dashboard filters by build and date, labels native builds with `-ios`, and shows average and total observed active playtime, stage reach, completed runs, replays, and individual challenge completions. A missing final checkpoint may underestimate a run's duration. Time excludes paused play, background time and the space map. Counts are participating runs and measured challenges; they cannot provide unique players or true longitudinal retention.
+
+Verification: `npm test`, `node --test metrics/native-browser.test.mjs metrics/browser.test.mjs`, and `node --test scripts/ios-game.test.mjs`. The packaged-browser test uses a mocked native bridge connected to a real local collector, while the simulator workflow verifies the default offline native build.
 
 ## iPhone and iPad support
 
@@ -207,8 +226,8 @@ To report a problem, use the [Twisty’s Tornado support tracker](https://github
 
 ## Privacy policy for the iOS app
 
-Twisty’s Tornado works offline. The iOS app has no accounts, ads, or analytics. It does not collect or send gameplay data or personal information.
+Twisty’s Tornado works offline and has no accounts or ads. The analytics backlog build has optional first-party play metrics. Sharing is disabled in an ordinary build. In a configured pilot, participation is off until explicitly enabled through the native Privacy screen.
 
-The app stores your sound setting, timer choice, best times, unlocked worlds and collection progress on your device. Delete the app to remove its saved data from the device. The app has no account or server that stores these records.
+The app stores your sound setting, timer choice, best times, unlocked worlds and collection progress on your device. Delete the app to remove its saved data from the device. The collection book and best times are stored on device. Optional metrics record short-lived run and visit IDs, build version, milestones and observed playtime. Raw analytics events are retained for up to 14 days, daily aggregates for up to 90 days, and queued events for up to seven days. Turning sharing off clears pending device events and stops new collection. The pilot privacy notice and App Store privacy disclosures must be reviewed before enabling live collection.
 
 For privacy questions about the app, use the support link above.

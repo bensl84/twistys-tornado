@@ -117,3 +117,40 @@ test('server startup enforces retention before any dashboard read',async()=>{
     await new Promise(resolve=>{app.server.listen(0,'127.0.0.1',()=>app.server.close(resolve));});
   }finally{f.done();}
 });
+
+test('observed time uses maximum per run, challenges deduplicate, and rollups preserve both',()=>{
+  const f=fixture();try{
+    const v=randomUUID(),r=randomUUID(),r2=randomUUID();
+    const events=[event(v,r,1,'run_start'),event(v,r,2,'stage'),event(v,r,3,'checkpoint','town',{elapsed:15}),
+      event(v,r,4,'challenge_leaf','town',{elapsed:23}),event(v,r,5,'challenge_leaf','town',{elapsed:25}),
+      event(v,r,6,'stage','solar',{elapsed:31}),event(v,r,7,'checkpoint','solar',{elapsed:47}),
+      event(v,r2,8,'run_start')];
+    ingest(f.db,events);ingest(f.db,events);
+    const row=summary(f.db).daily[0];
+    assert.equal(row.play_seconds,47);assert.equal(row.timed_runs,1);assert.equal(row.run_start,2);
+    assert.equal(row.challenge_leaf,1);assert.equal(row.stage_solar,1);
+    assert.equal(validateEvent({...events[0],type:'challenge_private_name'}),false);
+    cleanup(f.db,Date.now()+15*86400000);
+    const rolled=summary(f.db,Date.now()+15*86400000).daily[0];
+    assert.equal(rolled.play_seconds,47);assert.equal(rolled.timed_runs,1);assert.equal(rolled.challenge_leaf,1);
+  }finally{f.done();}
+});
+
+test('native ingress is explicit and admin metrics remain private',async()=>{
+  const f=fixture(),app=createServer({db:f.db,allowedOrigins:[],allowNative:true,adminUser:'ben',adminPassword:'test'});
+  await new Promise(resolve=>app.server.listen(0,'127.0.0.1',resolve));
+  const url='http://127.0.0.1:'+app.server.address().port;
+  const e=event(randomUUID(),randomUUID(),1,'run_start'),payload=JSON.stringify({events:[e]});
+  const headers={'Content-Type':'application/json','X-Twisty-Client':'ios'};
+  try{
+    for(const origin of ['null','https://other.example']){
+      const res=await fetch(url+'/v1/events',{method:'POST',headers:{...headers,Origin:origin},body:payload});
+      assert.equal(res.status,403);
+    }
+    let res=await fetch(url+'/v1/events',{method:'POST',headers:{'Content-Type':'application/json'},body:payload});
+    assert.equal(res.status,403);
+    res=await fetch(url+'/v1/events',{method:'POST',headers,body:payload});
+    assert.equal(res.status,200);assert.deepEqual((await res.json()).acked,[e.id]);
+    assert.equal((await fetch(url+'/api/summary')).status,401);
+  }finally{await new Promise(resolve=>app.server.close(resolve));f.done();}
+});

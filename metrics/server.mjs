@@ -5,7 +5,10 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 
-const TYPES = new Set(['load','run_start','replay_start','first_absorb','stage','tier','goal','results','replay_click','checkpoint']);
+// Stable collection-book quest IDs. Never accept arbitrary event labels.
+const CHALLENGES = ['leaf','chair','car','chick','cow','giraffe','dinoegg','raptor','trex','gumdrop','cupcake','gingerhouse','snowball','snowman','icecastle','helmet','catapult','dragon','penguin','lollipop','bronto','rock_s','g_reddwarf','u_spiral'];
+const CHALLENGE_TYPES = CHALLENGES.map(id=>'challenge_'+id);
+const TYPES = new Set(['load','run_start','replay_start','first_absorb','stage','tier','goal','results','replay_click','checkpoint',...CHALLENGE_TYPES]);
 const STAGES = new Set(['town','solar','galaxy','universe']);
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const BUILD = /^[a-z0-9][a-z0-9-]{3,79}$/;
@@ -53,7 +56,7 @@ export function openStore(path) {
   return db;
 }
 
-const fields = ['load','run_start','first_absorb','stage_town','stage_solar','stage_galaxy','stage_universe','goal_town','goal_solar','goal_galaxy','goal_universe','results','replay_click','replay_start','last_town','last_solar','last_galaxy','last_universe'];
+const fields = ['load','run_start','first_absorb','stage_town','stage_solar','stage_galaxy','stage_universe','goal_town','goal_solar','goal_galaxy','goal_universe','results','replay_click','replay_start','last_town','last_solar','last_galaxy','last_universe','play_seconds','timed_runs',...CHALLENGE_TYPES];
 function emptyDay(day,build) { return Object.assign({day,build},Object.fromEntries(fields.map(k=>[k,0]))); }
 function aggregate(events) {
   const days=new Map(),runs=new Map(),loads=new Set();
@@ -62,19 +65,22 @@ function aggregate(events) {
     const visit=e.visit_id??e.visitId,run=e.run_id??e.runId;
     if(e.type==='load'&&!e.partial){dayRow(e.day,e.build).load++;loads.add(visit);}
     if(!run)continue;
-    if(!runs.has(run))runs.set(run,{id:run,build:e.build,day:e.day,visit,started:false,first:false,stage:'town',stages:new Set(),goals:new Set(),results:false,replayClick:false,replayStart:false,seconds:0});
+    if(!runs.has(run))runs.set(run,{id:run,build:e.build,day:e.day,visit,started:false,first:false,stage:'town',stages:new Set(),goals:new Set(),challenges:new Set(),results:false,replayClick:false,replayStart:false,seconds:0});
     const r=runs.get(run);
     if(e.type==='run_start'){r.started=true;r.day=e.day;r.build=e.build;r.visit=visit;}
     if(e.type==='first_absorb')r.first=true;
     if(e.type==='stage'){r.stage=e.stage;r.stages.add(e.stage);}
     if(e.type==='goal')r.goals.add(e.stage);
+    if(CHALLENGE_TYPES.includes(e.type))r.challenges.add(e.type);
     if(e.type==='results')r.results=true;
     if(e.type==='replay_click')r.replayClick=true;
     if(e.type==='replay_start')r.replayStart=true;
     if(e.elapsed>r.seconds)r.seconds=e.elapsed;
   }
   const recent=[...runs.values()].filter(r=>r.started);
-  for(const r of recent){const d=dayRow(r.day,r.build);d.run_start++;if(r.first)d.first_absorb++;for(const stage of r.stages)d['stage_'+stage]++;for(const stage of r.goals)d['goal_'+stage]++;if(r.results)d.results++;if(r.replayClick)d.replay_click++;if(r.replayStart)d.replay_start++;if(!r.goals.has('universe'))d['last_'+r.stage]++;}
+  for(const r of recent){const d=dayRow(r.day,r.build);d.run_start++;if(r.first)d.first_absorb++;for(const stage of r.stages)d['stage_'+stage]++;for(const stage of r.goals)d['goal_'+stage]++;if(r.results)d.results++;if(r.replayClick)d.replay_click++;if(r.replayStart)d.replay_start++;if(!r.goals.has('universe'))d['last_'+r.stage]++;
+    if(r.seconds>0){d.play_seconds+=r.seconds;d.timed_runs++;}
+    for(const challenge of r.challenges)d[challenge]++;}
   return {daily:[...days.values()],recent,eligibleLoads:loads.size};
 }
 
@@ -93,7 +99,7 @@ export function cleanup(db,now=Date.now()) {
   try {
     for(const g of groups) {
       const prior=get.get(g.day,g.build);
-      if(prior){const p=JSON.parse(prior.payload);for(const field of fields)p[field]+=g[field];put.run(g.day,g.build,JSON.stringify(p));}
+      if(prior){const p=JSON.parse(prior.payload);for(const field of fields)p[field]=(p[field]||0)+g[field];put.run(g.day,g.build,JSON.stringify(p));}
       else put.run(g.day,g.build,JSON.stringify(g));
     }
     db.prepare(`DELETE FROM events WHERE (run_id IS NULL AND received_at < ?)
@@ -129,15 +135,15 @@ export function summary(db, now=Date.now()) {
   const events=db.prepare('SELECT * FROM events ORDER BY day,seq').all();
   const raw=aggregate(events),recent=raw.recent;
   const daily=[...raw.daily,...db.prepare('SELECT payload FROM daily_rollups').all().map(x=>JSON.parse(x.payload))].sort((a,b)=>a.day.localeCompare(b.day)||a.build.localeCompare(b.build));
-  return { asOf:new Date(now).toISOString(),notice:'Participating sessions only. Recent days can change for seven days as offline play arrives. A last observed stage does not establish why play stopped.',daily,recent:{eligibleLoads:raw.eligibleLoads,starts:recent.length,firstAbsorbs:recent.filter(r=>r.first).length,townGoals:recent.filter(r=>r.goals.has('town')).length,finalGoals:recent.filter(r=>r.goals.has('universe')).length,results:recent.filter(r=>r.results).length,replayClicks:recent.filter(r=>r.replayClick).length,actualReplays:recent.filter(r=>r.replayStart).length,lastObserved:Object.fromEntries([...STAGES].map(s=>[s,recent.filter(r=>!r.goals.has('universe')&&r.stage===s).length]))}};
+  return { asOf:new Date(now).toISOString(),notice:'Participating runs only. Recent days can change for seven days as offline play arrives. Observed playtime may be shorter than actual playtime if the final checkpoint was unavailable. Runs with no timing samples are excluded from average duration.',daily,recent:{eligibleLoads:raw.eligibleLoads,starts:recent.length,timedRuns:recent.filter(r=>r.seconds>0).length,playSeconds:recent.reduce((total,r)=>total+r.seconds,0),firstAbsorbs:recent.filter(r=>r.first).length,townGoals:recent.filter(r=>r.goals.has('town')).length,finalGoals:recent.filter(r=>r.goals.has('universe')).length,results:recent.filter(r=>r.results).length,replayClicks:recent.filter(r=>r.replayClick).length,actualReplays:recent.filter(r=>r.replayStart).length,lastObserved:Object.fromEntries([...STAGES].map(s=>[s,recent.filter(r=>!r.goals.has('universe')&&r.stage===s).length]))}};
 }
 
 function safeEqual(a,b) {
   const x=createHash('sha256').update(a).digest(),y=createHash('sha256').update(b).digest();
   return timingSafeEqual(x,y);
 }
-export function createServer({db,allowedOrigins,adminUser,adminPassword,dataLabel='Local preview',now=()=>Date.now()}) {
-  if(!adminUser || !adminPassword || !allowedOrigins?.length) throw new Error('admin credentials and allowed origins required');
+export function createServer({db,allowedOrigins,allowNative=false,adminUser,adminPassword,dataLabel='Local preview',now=()=>Date.now()}) {
+  if(!adminUser || !adminPassword || (!allowNative&&!allowedOrigins?.length)) throw new Error('admin credentials and allowed origins required');
   cleanup(db,now());
   const retentionTimer=setInterval(()=>cleanup(db,now()),60*60*1000);
   retentionTimer.unref();
@@ -145,12 +151,14 @@ export function createServer({db,allowedOrigins,adminUser,adminPassword,dataLabe
   let blocked=false,rateStart=0,rateCount=0;
   const server=http.createServer(async(req,res)=>{
     const origin=req.headers.origin;
-    const cors=allowedOrigins.includes(origin);
+    const cors=(allowedOrigins||[]).includes(origin);
     const url=new URL(req.url,'http://localhost');
     const send=(status,data,headers={})=>{res.writeHead(status,{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...headers});res.end(data);};
     if(url.pathname==='/v1/events') {
-      if(!cors)return send(403,'origin denied');
-      const headers={'Access-Control-Allow-Origin':origin,'Vary':'Origin','Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type'};
+      const native=allowNative&&origin===undefined&&req.headers['x-twisty-client']==='ios'&&req.method==='POST';
+      if(!cors&&!native)return send(403,'origin denied');
+      const headers=cors?{'Access-Control-Allow-Origin':origin,'Vary':'Origin','Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type'}:{};
+      if(native&&!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))return send(415,'content type denied');
       if(req.method==='OPTIONS')return send(204,'',headers);
       if(req.method!=='POST')return send(405,'method denied',headers);
       if(blocked)return send(503,'collection paused',headers);
@@ -185,9 +193,12 @@ export function createServer({db,allowedOrigins,adminUser,adminPassword,dataLabe
 }
 
 if(process.argv[1] && fileURLToPath(import.meta.url)===process.argv[1]) {
-  if(process.env.METRICS_LOCAL_ONLY!=='1') throw new Error('Only local preview is implemented; set METRICS_LOCAL_ONLY=1');
+  const local=process.env.METRICS_LOCAL_ONLY==='1';
+  const pilot=process.env.METRICS_NATIVE_PILOT==='1';
+  if(local===pilot)throw new Error('Select exactly one collector mode: METRICS_LOCAL_ONLY=1 or METRICS_NATIVE_PILOT=1');
+  if(pilot&&(!process.env.METRICS_DB_PATH||!process.env.METRICS_ADMIN_PASSWORD||process.env.METRICS_ADMIN_PASSWORD.length<24))throw new Error('Native pilot needs a persistent database path and strong admin password');
   const path=process.env.METRICS_DB_PATH||join(ROOT,'local-metrics.sqlite');
   const db=openStore(path);
-  const {server}=createServer({db,allowedOrigins:['http://127.0.0.1:8000','http://localhost:8000'],adminUser:process.env.METRICS_ADMIN_USER,adminPassword:process.env.METRICS_ADMIN_PASSWORD,dataLabel:process.env.METRICS_DATA_LABEL||'Local preview'});
-  server.listen(8787,'127.0.0.1',()=>console.log('Private local metrics preview: http://127.0.0.1:8787/'));
+  const {server}=createServer({db,allowedOrigins:local?['http://127.0.0.1:8000','http://localhost:8000']:[],allowNative:pilot,adminUser:process.env.METRICS_ADMIN_USER,adminPassword:process.env.METRICS_ADMIN_PASSWORD,dataLabel:process.env.METRICS_DATA_LABEL||(pilot?'Native pilot':'Local preview')});
+  server.listen(8787,'127.0.0.1',()=>console.log('Private metrics service listening on loopback: http://127.0.0.1:8787/'));
 }

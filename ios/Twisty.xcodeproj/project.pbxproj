@@ -177,6 +177,7 @@
 			inputPaths = (
 				"$(SRCROOT)/package-game.mjs",
 				"$(SRCROOT)/../scripts/build.mjs",
+				"$(SRCROOT)/../metrics-client.js",
 				"$(SRCROOT)/../src",
 			);
 			name = "Bundle offline game";

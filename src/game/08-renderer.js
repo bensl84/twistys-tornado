@@ -152,6 +152,7 @@ function createRenderer(THREE, canvas, opts) {
   renderer.toneMappingExposure = 1.15;
 
   const scene = new THREE.Scene();
+  const fragments = createStormDebris(THREE, scene);
   const skyColor = new THREE.Color(0xa9c4dd);
   scene.background = skyColor;
   scene.fog = new THREE.Fog(0xb8cbdc, 70, 400);
@@ -439,14 +440,20 @@ function createRenderer(THREE, canvas, opts) {
     fragmentShader: `
       uniform float uTime; uniform vec3 uColor; uniform vec3 uHot; uniform float uAlpha; varying vec2 vP;
       void main(){
-        float r = length(vP); float a = atan(vP.y, vP.x);
-        // unit disk: inner edge 0.3, outer 1.0; swirl bands drift inward with time
-        float inner = smoothstep(0.28, 0.36, r); float outer = 1.0 - smoothstep(0.62, 1.0, r);
-        float band = 0.55 + 0.45 * sin(a * 3.0 - uTime * 2.2 + r * 18.0);
-        float band2 = 0.6 + 0.4 * sin(a * 7.0 + uTime * 3.7 - r * 30.0);
-        float heat = 1.0 - smoothstep(0.3, 0.75, r);
-        vec3 col = mix(uColor, uHot, heat * heat) * (0.55 + 0.6 * band * band2);
-        gl_FragColor = vec4(col, uAlpha * inner * outer * (0.5 + 0.5 * band));
+        float r = length(vP);
+        if (r < 0.29) discard;
+        float a = atan(vP.y, vP.x);
+        float edge = smoothstep(0.29, 0.34, r) * (1.0 - smoothstep(0.68, 1.0, r));
+        // Differential rotation bends the streaks into tighter orbits near the core.
+        float phase = a - 0.46 * uTime + 5.0 * log(r);
+        float wake = sin(3.0 * phase + 0.7 * sin(2.0 * a + r * 17.0));
+        float stream = 0.5 + 0.5 * sin(7.0 * phase + 1.4 * wake + 0.8 * uTime);
+        float thread = 0.5 + 0.5 * sin(87.0 * r + 2.0 * a + wake + stream);
+        float flux = 0.38 + 0.17 * wake + 0.36 * stream + 0.38 * thread * thread;
+        vec3 gold = vec3(1.0, 0.54, 0.13);
+        vec3 col = mix(gold, uColor, smoothstep(0.40, 0.76, r + 0.05 * wake));
+        col = mix(col, uHot, 1.0 - smoothstep(0.34, 0.51, r));
+        gl_FragColor = vec4(col * flux, uAlpha * edge);
       }`,
   });
   const bhDisk = new THREE.Mesh(new THREE.CircleGeometry(1, 64), bhDiskMat); bhDisk.rotation.x = -Math.PI / 2 + 0.28; bhDisk.renderOrder = 7; bhDisk.frustumCulled = false; bhGroup.add(bhDisk);
@@ -455,7 +462,20 @@ function createRenderer(THREE, canvas, opts) {
     vertexShader: `varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `
       uniform vec3 uColor; uniform vec3 uHot; uniform float uAlpha; varying vec2 vP;
-      void main(){ float r = length(vP); float ring = exp(-pow((r - 0.5) * 9.0, 2.0)); float glow = exp(-pow(r * 2.0, 2.0)) * 0.35; gl_FragColor = vec4(mix(uColor, uHot, ring) * (ring + glow), uAlpha * (ring * 0.9 + glow)); }`,
+      void main(){
+        float r = length(vP);
+        // The camera-facing plane also serves the larger final goal silhouette.
+        float d = (r - 0.474) * 48.0;
+        float rim = 1.0 / (1.0 + d * d);
+        float upper = smoothstep(-0.05, 0.42, vP.y);
+        float arc = (r - 0.54 - 0.09 * upper) * 33.0;
+        float lens = upper / (1.0 + arc * arc);
+        float haze = (1.0 - smoothstep(0.43, 0.98, r)) * smoothstep(0.36, 0.46, r);
+        vec3 gold = vec3(1.0, 0.55, 0.15);
+        vec3 light = uHot * (1.24 * rim) + gold * (0.56 * lens + 0.21 * haze);
+        light += uColor * (0.32 * haze + 0.28 * lens);
+        gl_FragColor = vec4(light, uAlpha * smoothstep(0.35, 0.40, r));
+      }`,
   });
   const bhHalo = new THREE.Mesh(new THREE.CircleGeometry(1, 48), bhHaloMat); bhHalo.renderOrder = 8; bhHalo.frustumCulled = false; bhGroup.add(bhHalo);
   // the last goal's hot orange disk and photon ring (its black core is the goal's own instance, so they follow it in)
@@ -477,15 +497,39 @@ function createRenderer(THREE, canvas, opts) {
     holeRing.quaternion.copy(holeInvQ.copy(holeGroup.quaternion).invert()).multiply(camera.quaternion);
     holeUniforms.uTime.value = G.tick * DT * 1.2 * (1 + 2 * k);
   }
-  let form = 'tornado', transformT = 0;
+  let form = 'tornado';
   const bhCenter = new THREE.Vector3();
+  const infall = createInfall(THREE, scene);
+  const spaceHaze = new THREE.Color(0x08091e);
+  const smooth = THREE.MathUtils.smoothstep;
+  const travelOffset = new THREE.Vector3(), travelAim = new THREE.Vector3();
+  bhGroup.name = 'Player black hole';
   function setForm(f) {
-    if (f === form) return;
-    const wasTornado = form === 'tornado';
     form = f;
-    const bh = form === 'blackhole';
-    bhGroup.visible = bh; funnel.visible = !bh; core.visible = !bh;
-    transformT = (bh && wasTornado) ? T.BH_TRANSFORM_S : 0;
+    bhGroup.visible = f === 'blackhole';
+    funnel.visible = core.visible = !bhGroup.visible;
+  }
+
+  // Approach the event horizon from the same angle on both sides of the
+  // stage change. Log distance keeps the near end of the dolly legible.
+  function flyThrough(G, radius, progress) {
+    const crossing = T.BH_CROSSING;
+    const approach = progress < crossing;
+    const distance = approach ? progress / crossing : (1 - progress) / (1 - crossing);
+    const aim = smooth(distance, 0, .64);
+    // Linger on the disk, then cross its dark center quickly.
+    const zoom = .54 * smooth(distance, .12, .87) + .46 * distance ** 9;
+    const azimuth = (progress - crossing) * .95;
+    travelOffset.subVectors(camera.position, bhCenter);
+    const range = travelOffset.length();
+    const tilt = .075 + .14 * (1 - aim);
+    const horizontal = Math.cos(tilt);
+    travelOffset.normalize().lerp(travelAim.set(Math.sin(azimuth)*horizontal, Math.sin(tilt),
+      Math.cos(azimuth)*horizontal), aim).normalize();
+    const close = radius * T.BH_CORE * 1.16;
+    camera.position.copy(bhCenter).addScaledVector(travelOffset, range * Math.pow(close / range, zoom));
+    travelAim.set(G.focus.x, 0, G.focus.z).lerp(bhCenter, aim);
+    camera.lookAt(travelAim);
   }
 
   // ---- burst particles (dust, chips, confetti) ----
@@ -683,7 +727,14 @@ function createRenderer(THREE, canvas, opts) {
     beaconMat.uniforms.uSolid.value = solid ? 1 : 0; beaconMat.uniforms.uColor.value.setHex(solid ? 0xff8a1a : 0xffd447);
   }
   function setEnvironment(stage, env) {
+    // Build once alongside the level, keeping geometry work off the pickup frame.
+    if (stage === 'solar' && !reducedMotion?.matches) tides ??= createTides(THREE, scene, reducedMotion);
     stageId = stage; envId = env || (stage === 'town' ? 'town' : 'solar');
+    stormAge = 0;
+    sun.color.setHex(0xffe4bd);
+    hemi.color.setHex(0xcfe0f5);
+    wind.visible = bolt.visible = false;
+    skyDome.material.color.setHex(0xffffff);
     const space = envId !== 'town';
     townGroup.visible = !space; skyDome.visible = !space; skirt.visible = !space; blob.visible = !space;
     stars.visible = envId === 'solar' || envId === 'galaxy'; stars2.visible = false; haze.visible = false; deepStars.visible=space;
@@ -705,6 +756,73 @@ function createRenderer(THREE, canvas, opts) {
     const sky = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, toneMapped: false, depthWrite: false })); sky.renderOrder = -10; scene.add(sky); skyDome = sky;
   }
 
+  // F5 wind bands share one static mesh in funnel-radius units. Taper
+  // both ends of each strip so the gaps still reveal the town behind it.
+  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  let tides;
+  const stormSun = new THREE.Color(0xa7b5fc), stormFill = new THREE.Color(0x9eace9);
+  const stormFog = new THREE.Color(0x596981), stormSky = new THREE.Color(0x59658a);
+  const wind = (() => {
+    const vertices = [], indices = [];
+    for (let j = 0; j < 12; j++) {
+      const base = vertices.length / 3;
+      for (let i = 0; i <= 36; i++) {
+        const t = i / 36, a = j * 2.4 + t * (3 + j % 3);
+        const h = j < 5 ? .02 + .1 * t : .08 + .11 * (j - 5) + .26 * t;
+        const r = j < 5 ? 3.7 - 2.3 * t : 1.35 + 2.7 * h * h;
+        const half = (.035 + .026 * (j % 4)) * Math.sin(Math.PI * t);
+        for (const side of [-half, half]) {
+          vertices.push((r - side) * Math.cos(a), h * T.FUNNEL_HEIGHT + side, (r - side) * Math.sin(a));
+        }
+        const n = base + i * 2;
+        if (i) indices.push(n-2,n-1,n, n,n-1,n+1);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+    geo.setIndex(indices);
+    return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+      color:0xdaf3ff, transparent:true, depthWrite:false, side:THREE.DoubleSide, forceSinglePass:true
+    }));
+  })();
+  const bolt = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position',
+    new THREE.Float32BufferAttribute([
+      0,0,0, .04,.12,0, .04,.12,0, -.01,.1,0, -.01,.1,0, .055,.21,0,
+      .055,.21,0, .02,.24,0, .02,.24,0, .09,.41,0,
+      .055,.21,0, .12,.26,0, .12,.26,0, .14,.32,0
+    ], 3)), new THREE.LineBasicMaterial({color:0xdeeaff, transparent:true, depthWrite:false, fog:false}));
+  wind.name = 'F5 wind';
+  bolt.name = 'F5 lightning';
+  scene.add(wind, bolt);
+  wind.visible = bolt.visible = false;
+  let stormAge = 0;
+  function updateStorm(G, dt, radius) {
+    if (envId !== 'town') return 0;
+    stormAge = G.tier >= 6 ? stormAge + dt : 0;
+    const t = Math.min(1, stormAge / 1.35), strength = t * t * (3 - 2 * t);
+    scene.fog.color.setHex(ENVS.town.sky).lerp(stormFog, strength);
+    skyDome.material.color.setHex(0xffffff).lerp(stormSky, strength);
+    sun.color.setHex(0xffe4bd).lerp(stormSun, strength);
+    hemi.color.setHex(0xcfe0f5).lerp(stormFill, strength);
+    hemi.intensity = 1.1 - .17 * strength;
+    sun.intensity = 2.9 - 1.24 * strength;
+    wind.visible = strength > 0;
+    wind.position.set(G.pos.x, 0, G.pos.z);
+    wind.scale.setScalar(radius);
+    wind.rotation.y = reducedMotion?.matches ? 0 : -stormAge * 2.75;
+    wind.material.opacity = .49 * strength;
+    // Only fade the distant fork itself. Never pulse the scene lighting.
+    const phase = stormAge % 5;
+    bolt.visible = !reducedMotion?.matches && phase > .8 && phase < 2;
+    if (bolt.visible) {
+      const side = Math.floor(stormAge / 5) % 2 ? -1 : 1;
+      bolt.position.set(G.focus.x + side * .36 * G.camDist * Math.min(1, camera.aspect), 0, G.focus.z - .38 * G.camDist);
+      bolt.scale.setScalar(G.camDist);
+      bolt.material.opacity = .85 * strength * Math.sin(Math.PI * (phase - .8) / 1.2) ** 2;
+    }
+    return strength;
+  }
+
   // ---- per-frame update from game state ----
   const shakeRng = mulberry32(9);
   let prevLeanX = 0, prevLeanZ = 0;
@@ -713,10 +831,13 @@ function createRenderer(THREE, canvas, opts) {
   const frustum = new THREE.Frustum(); const projView = new THREE.Matrix4(); const sph = new THREE.Sphere();
   function resize(w, h) { width = w; height = h; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 
-  function update(G, rdt) {
+  function update(G, rdt, travel = 0) {
     updateBeacon(G);
     overview=!!G.overview;
     const fr = G.funnelR(), fh = fr * T.FUNNEL_HEIGHT;
+    fragments.update(G, rdt);
+    const storm = updateStorm(G, rdt, fr);
+    const stormRadius = fr * (1 + .85 * storm);
     // camera
     const shakeAmp = G.shake * G.camDist;
     const sx = (shakeRng() * 2 - 1) * shakeAmp, sy = (shakeRng() * 2 - 1) * shakeAmp, sz = (shakeRng() * 2 - 1) * shakeAmp;
@@ -740,7 +861,7 @@ function createRenderer(THREE, canvas, opts) {
       if(child.userData.galaxyBackdrop){child.material.opacity=overview?1:Math.max(.22,clamp((G.camDist-1000)/5000,0,.55));child.rotation.z+=rdt*.025;}
       if(child.userData.galaxyStars)child.rotation.y+=rdt*.025;
     }
-    if (envId !== 'town') { const fogDistance=overview?camera.position.y:G.camDist;scene.fog.near = fogDistance * 40; scene.fog.far = fogDistance * 80; } else { scene.fog.near = G.camDist * T.FOG_NEAR_K; scene.fog.far = G.camDist * T.FOG_FAR_K; }
+    if (envId !== 'town') { scene.fog.color.setHex(ENVS[envId].sky); const fogDistance=overview?camera.position.y:G.camDist;scene.fog.near = fogDistance * 40; scene.fog.far = fogDistance * 80; } else { scene.fog.near = G.camDist * T.FOG_NEAR_K; scene.fog.far = G.camDist * T.FOG_FAR_K; }
     funnelUniforms.uFog.value.set(scene.fog.near, scene.fog.far); coreMat.uniforms.uFog.value.set(scene.fog.near, scene.fog.far);
     // sun + shadow frustum follow the tornado, sized to the view
     const sr = Math.max(30, G.camDist * 1.6);
@@ -756,25 +877,56 @@ function createRenderer(THREE, canvas, opts) {
     prevLeanX += (leanTx - prevLeanX) * lk; prevLeanZ += (leanTz - prevLeanZ) * lk;
     const accMag = Math.hypot(G.acc.x, G.acc.z) / (T.ACCEL * G.speedScale());
     const squash = 1 - 0.18 * clamp(accMag, 0, 1) + 0.06 * Math.sin(G.tick * 0.35);
-    for (const u of [funnelUniforms, coreMat.uniforms]) { u.uTime.value = G.tick * DT * T.SPIN; u.uLean.value.set(prevLeanX, prevLeanZ); u.uSquash.value = squash; u.uScale.value.set(fr, fh); }
-    coreMat.uniforms.uScale.value.set(fr * 0.55, fh * 0.9);
+    for (const u of [funnelUniforms, coreMat.uniforms]) { u.uTime.value = G.tick * DT * T.SPIN; u.uLean.value.set(prevLeanX, prevLeanZ); u.uSquash.value = squash; u.uScale.value.set(stormRadius, fh); }
+    coreMat.uniforms.uScale.value.set(stormRadius * 0.55, fh * 0.9);
     funnel.position.set(G.pos.x, 0, G.pos.z); core.position.set(G.pos.x, 0, G.pos.z);
     const isBH = form === 'blackhole';
-    if (isBH) {
-      // collapse-in on liftoff: the funnel shrinks into the core while the disk spins up
-      if (transformT > 0) transformT = Math.max(0, transformT - rdt);
-      // 5-min ending: her black hole shrinks away as the big one pulls her in
-      const sw = (G.swallowT > 0 || G.swallowed) ? Math.max(0.03, 1 - easeIn(G.swallowK)) : 1;
-      const k = 1 - transformT / T.BH_TRANSFORM_S; const grow = easeOut(k) * sw;
-      funnel.visible = transformT > 0; core.visible = transformT > 0;
-      if (transformT > 0) { const sq = 1 - k; for (const u of [funnelUniforms, coreMat.uniforms]) { u.uScale.value.set(fr * sq, fh * (0.2 + 0.8 * sq)); u.uAlpha.value = 0.66 * sq; } }
-      bhCenter.set(G.pos.x + prevLeanX * 0.15, fr * T.BH_Y, G.pos.z + prevLeanZ * 0.15);
-      bhCore.position.copy(bhCenter); bhCore.scale.setScalar(Math.max(0.001, fr * T.BH_CORE * grow));
-      bhDisk.position.copy(bhCenter); bhDisk.scale.setScalar(Math.max(0.001, fr * T.BH_DISK * (0.3 + 0.7 * grow)));
-      bhDisk.rotation.z = -G.tick * DT * T.SPIN * 0.9;
-      bhHalo.position.copy(bhCenter); bhHalo.scale.setScalar(Math.max(0.001, fr * T.BH_CORE * 2.6 * grow)); bhHalo.quaternion.copy(camera.quaternion);
-      bhUniforms.uTime.value = G.tick * DT * T.SPIN; bhUniforms.uAlpha.value = 0.6 + 0.4 * grow;
-    } else { funnelUniforms.uAlpha.value = 0.66; coreMat.uniforms.uAlpha.value = 0.92; }
+    // Collapse the real funnel over town. Its airborne debris flattens
+    // into the same orbit that surrounds the new player in space.
+    const shot = reducedMotion?.matches ? 0 : travel;
+    const fold = isBH ? 1 : smooth(travel, .015, .43);
+    // Sink the farm into dusk and bring the orbital field out of the
+    // same indigo haze. Keep the rim and the moving stars self-lit.
+    if (shot) {
+      const night = isBH ? 1 - smooth(shot, .72, .99) : smooth(shot, .16, .49);
+      scene.fog.color.lerp(spaceHaze, night);
+      if (!isBH) skyDome.material.color.lerp(spaceHaze, night);
+      const depth = isBH ? 3 : 9;
+      scene.fog.near *= (1 - night) ** 6;
+      scene.fog.far = lerp(fr * depth, scene.fog.far, (1 - night) ** 6);
+    }
+    const liveCore = isBH || fold > 0;
+    funnel.visible = core.visible = fold < 1;
+    bhGroup.visible = liveCore;
+    funnelUniforms.uAlpha.value = .66 * (1 - fold);
+    coreMat.uniforms.uAlpha.value = .92 * (1 - fold);
+    if (!isBH && fold > 0) {
+      for (const u of [funnelUniforms, coreMat.uniforms]) {
+        u.uScale.value.x *= 1 - .8 * fold;
+        u.uScale.value.y *= 1 - .96 * fold;
+        u.uLean.value.multiplyScalar(1 - fold);
+      }
+      funnel.position.y = core.position.y = fr * T.BH_Y * fold;
+      wind.material.opacity *= 1 - fold;
+      bolt.visible = false;
+    }
+    if (liveCore) {
+      const sw = (G.swallowT > 0 || G.swallowed) ? Math.max(.03, 1 - easeIn(G.swallowK)) : 1;
+      const grow = fold * sw;
+      bhCenter.set(G.pos.x + prevLeanX * .15, fr * T.BH_Y, G.pos.z + prevLeanZ * .15);
+      if (shot) flyThrough(G, fr, shot);
+      bhCore.position.copy(bhCenter); bhCore.scale.setScalar(Math.max(.001, fr * T.BH_CORE * grow));
+      bhDisk.position.copy(bhCenter); bhDisk.scale.setScalar(Math.max(.001, fr * T.BH_DISK * grow));
+      bhDisk.rotation.z = -G.tick * DT * T.SPIN * .9;
+      bhHalo.position.copy(bhCenter); bhHalo.scale.setScalar(Math.max(.001, fr * T.BH_CORE * 2.18 * grow));
+      bhHalo.quaternion.copy(camera.quaternion);
+      bhUniforms.uTime.value = G.tick * DT * T.SPIN;
+      bhUniforms.uAlpha.value = fold * (.6 + .4 * sw);
+    }
+    if (shot) {
+      if (!liveCore) bhCenter.set(G.pos.x, fr * T.BH_Y, G.pos.z);
+      infall.update(bhCenter, fr, shot, bhUniforms.uColor.value, camera);
+    } else infall.reset();
     updateFinalHole(G);
     // finale: fall into the core
     if (finaleK > 0) {
@@ -782,10 +934,12 @@ function createRenderer(THREE, canvas, opts) {
       const target = isBH ? bhCenter : funnel.position;
       camera.position.lerp(target, k * 0.985); camera.fov = T.FOV + 40 * k; camera.updateProjectionMatrix(); camera.lookAt(target);
     }
-    skirt.position.set(G.pos.x, 0.06, G.pos.z); skirt.scale.setScalar(fr * 7); skirt.rotation.z = G.tick * 0.05 * T.SPIN;
+    skirt.position.set(G.pos.x, 0.06, G.pos.z); skirt.scale.setScalar(fr * (7 + 5 * storm)); skirt.rotation.z = G.tick * 0.05 * T.SPIN;
     blob.position.set(G.pos.x, 0.05, G.pos.z); blob.scale.setScalar(fr * 1.6);
     // debris ring (tornado: climbs the funnel; black hole: flat streaks circling the disk, fastest at the inner edge)
     const rt = G.tick * DT * T.SPIN;
+    const chipScale = shot ? 1 - smooth(shot, .15, .34) + smooth(shot, .78, 1) : 1;
+    ring.visible = chipScale > 0;
     for (let i = 0; i < RN; i++) {
       const d = ringData[i];
       let a, rr, y, lx, lz;
@@ -794,12 +948,17 @@ function createRenderer(THREE, canvas, opts) {
         y = fr * T.BH_Y + Math.sin(rt * 3 + d.spin) * 0.08 * fr - rr * 0.28 * Math.sin(a); lx = 0; lz = 0;
       } else {
         a = d.a0 + rt * d.w * (5.5 / (0.6 + d.h * 2));
-        rr = fr * d.r * (0.45 + 1.4 * d.h) * (1 + 0.15 * Math.sin(rt * 3 + d.a0));
+        rr = stormRadius * d.r * (0.45 + 1.4 * d.h) * (1 + 0.15 * Math.sin(rt * 3 + d.a0));
         y = d.h * fh * 0.85 + 0.2 + Math.sin(rt * 2 + d.spin) * 0.3 * fr;
         lx = prevLeanX * d.h * d.h; lz = prevLeanZ * d.h * d.h;
       }
+      if (!isBH && fold > 0) {
+        rr = lerp(rr, fr * (.9 + 2.6 * d.h), fold);
+        y = lerp(y, fr * T.BH_Y - rr * .28 * Math.sin(a), fold);
+        lx *= 1 - fold; lz *= 1 - fold;
+      }
       dummy.position.set(G.pos.x + Math.cos(a) * rr + lx, y, G.pos.z + Math.sin(a) * rr + lz);
-      const cs = d.s * (0.5 + Math.pow(fr, 0.8) * 0.8);
+      const cs = chipScale * d.s * (1 + .65 * storm) * (0.5 + Math.pow(fr, 0.8) * 0.8);
       if (isBH) { dummy.rotation.set(rt * 3 + d.spin, a, d.spin); dummy.scale.setScalar(cs); }
       else {
         // around the tornado each chip is a thin horizontal streak lying along its orbit: spinning lines, not balls
@@ -809,8 +968,12 @@ function createRenderer(THREE, canvas, opts) {
       dummy.updateMatrix(); ring.setMatrixAt(i, dummy.matrix);
     }
     ring.instanceMatrix.needsUpdate = true;
+    if (G.stage === 'solar') tides?.update(G, rdt, bhCenter);
     // absorbing objects: anticipation (lift + shake), then spiral in, shrink, tumble
     for (const o of G.absorbing) {
+      if (G.stage === 'solar' && tides?.active(o)) { hideInstance(o); continue; }
+      // The detached halves and wall panels replace the solid house during pickup.
+      if (G.stage === 'town' && fragments.replacesBuilding(o)) { hideInstance(o); continue; }
       const t = o.absorbT, ant = T.SPIRAL_ANTICIPATION;
       let x, y, z, s, rx, rz;
       if (t < ant) { const k = t / ant; x = o.startX + Math.sin(G.tick * 1.3) * 0.06 * o.size; z = o.startZ + Math.cos(G.tick * 1.7) * 0.06 * o.size; y = easeOut(k) * o.size * 0.35; s = o.scale * (1 + 0.12 * k); rx = k * 0.3; rz = Math.sin(G.tick * 0.9) * 0.15 * k; }
@@ -820,6 +983,19 @@ function createRenderer(THREE, canvas, opts) {
         const rad = lerp(o.spiralR, fr * (isBH ? 0.25 : 0.4), easeIn(k));
         x = G.pos.x + Math.cos(ang) * rad; z = G.pos.z + Math.sin(ang) * rad; y = isBH ? lerp(o.size * 0.35, fr * T.BH_Y, easeIn(k)) : o.size * 0.35 + easeIn(k) * fh * 0.7; s = o.scale * (1.12 - 1.0 * easeIn(k)); rx = k * 5; rz = k * 3;
       }
+      if (!reducedMotion?.matches && (o.type.id === 'car' || o.type.id === 'bus' || o.type.id === 'rv')) {
+        // Wind catches one side first. Lift the chassis clear before it rolls
+        // end over end, retaining its silhouette until it enters the funnel.
+        const lift = Math.min(1, t / ant), flight = Math.max(0, (t - ant) / (1 - ant));
+        const side = o.id % 2 ? -1 : 1;
+        const arc = Math.sin(Math.PI * flight);
+        y += o.size * (.26 * lift + .65 * arc);
+        x += Math.cos(o.spiralA) * fr * arc;
+        z += Math.sin(o.spiralA) * fr * arc;
+        rz = side * (.45 * lift + TAU * flight * flight);
+        rx = .12 * lift + flight * (o.type.id === 'car' ? 4.2 : 2.6);
+        s = o.scale * (1 - .9 * flight ** 4);
+      }
       setInstance(o, x, y, z, o.ry + t * 4, rx, rz, Math.max(0.001, s));
     }
     // highlighted (newly edible) objects bob; rattled objects shake
@@ -827,7 +1003,7 @@ function createRenderer(THREE, canvas, opts) {
     for (const o of rattling) { const age = (G.tick * DT) - o.rattleTick; if (o.state !== 0 || age > 0.5) { if (o.state === 0) setInstance(o, o.x, 0, o.z, o.ry, 0, 0, o.scale); continue; } const k = (1 - age / 0.5) * (o.rattleAmp || 1); setInstance(o, o.x + Math.sin(age * 60) * 0.03 * o.size * k, 0, o.z, o.ry + Math.sin(age * 45) * 0.05 * k, Math.sin(age * 50) * 0.06 * k, 0, o.scale); }
     for (let i = rattling.length - 1; i >= 0; i--) if (o_age(rattling[i], G) > 0.5 || rattling[i].state !== 0) rattling.splice(i, 1);
     updateParticles(rdt, G.pos.x, G.pos.z, fr, fh);
-    for(const entry of companions){entry.mesh.visible=entry.o.state!==2;entry.o.mesh.getMatrixAt(entry.o.inst,entry.mesh.matrix);entry.mesh.matrixWorldNeedsUpdate=true;}
+    for(const entry of companions){entry.mesh.visible=entry.o.state!==2 && !tides?.active(entry.o);entry.o.mesh.getMatrixAt(entry.o.inst,entry.mesh.matrix);entry.mesh.matrixWorldNeedsUpdate=true;}
     // visibility frustum (for telemetry)
     camera.updateMatrixWorld(); projView.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(projView);
   }
@@ -856,6 +1032,11 @@ function createRenderer(THREE, canvas, opts) {
   const FURNISHED = { house: 18, bighouse: 26, barn: 14, church: 22, shed: 6, rv: 8, bus: 10 };
   // react to game events (visual side only)
   function onEvent(e, G) {
+    fragments.onEvent(e, G);
+    if (e.kind === 'pull' && G.stage === 'solar' && G.objs[e.id].orbit && !reducedMotion?.matches) {
+      tides ??= createTides(THREE, scene, reducedMotion);
+      tides.pull(e, G);
+    }
     const fr = G.funnelR();
     if (e.kind === 'absorb') {
       const o = G.objs[e.id]; hideInstance(o);
@@ -891,7 +1072,7 @@ function createRenderer(THREE, canvas, opts) {
       emitParticles(600, G.pos.x, fr * 4, G.pos.z, 30 + fr * 6, 12 + fr * 3, 0.25 + fr * 0.035, [0xff4b6e, 0xffd447, 0x47d1ff, 0x9dff7a, 0xffffff, 0xff8a3a], false, 5);
       funnelUniforms.uColor.value.setHex(0xffd27a); coreMat.uniforms.uColor.value.setHex(0xe0a040);
       if (form === 'blackhole') bhUniforms.uColor.value.setHex(0xffd27a);
-    } else if (e.kind === 'stage') {
+    } else if (e.kind === 'stage' && e.stage !== 'solar') {
       // liftoff / new stage: a burst in her color around the player
       emitParticles(300, G.pos.x, fr * 0.8, G.pos.z, 8 + fr * 3, 4 + fr * 2, 0.12 + fr * 0.1, [T.COLORS[G.colorId] || 0xffffff, 0xffffff, 0xffd447], form === 'blackhole', 2.0);
     }
@@ -921,7 +1102,7 @@ function createRenderer(THREE, canvas, opts) {
     for(const {o,matrix} of planetMatrices){o.mesh.setMatrixAt(o.inst,matrix);o.mesh.instanceMatrix.needsUpdate=true;}
     for(const {mesh,matrix} of ringMatrices){mesh.matrix.copy(matrix);mesh.matrixWorldNeedsUpdate=true;}
   }
-  function reset() { funnelUniforms.uColor.value.copy(dustColor); coreMat.uniforms.uColor.value.setHex(0x7d7267); for (let i = 0; i < PN; i++) P.life[i] = 0; rattling.length = 0; finaleK = 0; }
+  function reset() { tides?.reset(); infall.reset(); fragments.reset(); funnelUniforms.uColor.value.copy(dustColor); coreMat.uniforms.uColor.value.setHex(0x7d7267); for (let i = 0; i < PN; i++) P.life[i] = 0; rattling.length = 0; finaleK = 0; }
   return { renderer, scene, camera, buildObjects, update, render, resize, onEvent, objectVisible, reset, setEnvironment, setTheme, setColor, setForm, setFinale, get form() { return form; }, get width() { return width; }, get height() { return height; } };
 }
 

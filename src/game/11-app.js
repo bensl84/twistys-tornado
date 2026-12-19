@@ -31,6 +31,7 @@ function boot() {
     const theme = (stageId || 'town') !== 'town' ? null : opts.theme !== undefined ? opts.theme : themeForLoop(app.loop);
     app.G = createGame(seed, stageId || 'town', app.colorId, app.timerMode, theme);
     app.postWinSeconds = 0;
+    app.arriving = !!opts.arriving;
     const stageIndex = LEVEL_NAMES.findIndex(([id]) => id === app.G.stage);
     readout('hud-stage', (themeInfo(app.G.theme)?.name || LEVEL_NAMES[stageIndex][1]) + ' · ' + (stageIndex + 1) + ' of ' + LEVEL_NAMES.length);
     if(!app.run||app.G.stage==='town')app.run=createRunStats();
@@ -81,7 +82,7 @@ function boot() {
         writeStore(LOOP_KEY, String(app.unlocked));
       }
     }
-    newGame(G.stageDef.last ? G.seed + 1 : G.seed, {}, G.stageDef.next);
+    newGame(G.stageDef.last ? G.seed + 1 : G.seed, { arriving: G.stage === 'town' }, G.stageDef.next);
     app.G.emit('stage', { stage: app.G.stage });
     return true;
   }
@@ -189,7 +190,9 @@ function boot() {
   function updateRunHud() {
     hud.classList.toggle('hidden',!app.running||app.resultsOpen||!!app.finale||!!app.G.overview);
     const s=summarizeRun(app.run),town=app.G.stage==='town';
-    readout('hud-form',town?'Tornado':'Black hole');
+    const strength = app.G.tier - 1;
+    readout('hud-form', town ? (strength ? 'F' + strength + ' tornado' : 'Dust devil') : 'Black hole');
+    hud.classList.toggle('f5', town && strength === 5);
     readout('hud-time',formatDuration(town?s.tornadoSeconds:s.blackholeSeconds));
     readout('hud-total',formatDuration(s.totalSeconds));
     readout('hud-mass',(town?'Farm city consumed: ':'Game universe consumed: ')+formatPercent(town?s.tornadoPercent:s.blackholePercent));
@@ -349,6 +352,7 @@ function boot() {
   window.addEventListener('resize', onResize);
   document.getElementById('space-map').addEventListener('click',()=>{
     if(!app.G||app.G.stage==='town'||app.resultsOpen||app.finale)return;
+    app.arriving=false;
     app.G.overview=!app.G.overview;releaseInput();app.acc=0;
     const button=document.getElementById('space-map');button.setAttribute('aria-pressed',String(app.G.overview));button.setAttribute('aria-label',app.G.overview?'Return to game':'Show space overview');
     const caption=document.getElementById('map-caption'),copy={solar:['The Solar System','Eight planets · One star · Worlds in motion'],galaxy:['The Milky Way','Our home galaxy · A barred spiral of stars, gas and dust'],universe:['The Cosmic Web','Galaxies gather in clusters and filaments around immense voids']}[app.G.stage];
@@ -446,6 +450,21 @@ function boot() {
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); app.contextLost = true; syncPause(); }, false);
   canvas.addEventListener('webglcontextrestored', () => { app.contextLost = false; syncPause(); }, false);
 
+  // Keep the shot on the same foreground clocks as the two stages.
+  // The first fresh steering input or map tap restores the gameplay camera.
+  function liftoffProgress(G) {
+    const T = TUNING;
+    if (G.stage === 'town' && G.won) {
+      return Math.max(0, T.BH_CROSSING - (T.LEVEL_CELEBRATION_S - app.postWinSeconds) / T.BH_TRANSFORM_S);
+    }
+    if (app.arriving) {
+      const p = T.BH_CROSSING + G.levelT / T.BH_TRANSFORM_S;
+      if (G.lastInputTick >= 0 || G.overview || p >= 1) app.arriving = false;
+      else return p;
+    }
+    return 0;
+  }
+
   // ---- live loop: fixed-timestep logic, render every frame ----
   function frame(now) {
     if (!app.running) return;
@@ -476,7 +495,10 @@ function boot() {
       document.getElementById('space-map').classList.add('hidden');
       app.finale = { t: 0, reborn: false, flashed: false };
     }
-    const Gn = app.G; app.R.update(Gn, elapsed); app.audio.update(Gn); app.R.render();
+    const Gn = app.G, travel = liftoffProgress(Gn);
+    app.R.update(Gn, elapsed, travel);
+    app.audio.update(Gn, travel);
+    app.R.render();
     updateRunHud();
     updatePickupGuide();
   }

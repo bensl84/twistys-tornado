@@ -50,7 +50,7 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
 <head>
 <meta charset="utf-8">
 <title>Twisty’s Tornado</title>
-<meta name="twisty-build" content="2026-12-14-twisty-v24-meadow">
+<meta name="twisty-build" content="2026-12-19-twisty-v25-f5">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-itunes-app" content="app-id=6838067563">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -133,6 +133,8 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
   #map-note { position:absolute; bottom:calc(20px + env(safe-area-inset-bottom)); left:26px; right:26px; color:#91a4bc; font-size:11px; text-align:center; pointer-events:none; }
   #run-hud { position:absolute; top:calc(14px + env(safe-area-inset-top)); left:calc(14px + env(safe-area-inset-left)); z-index:6; pointer-events:none; color:#fff5e3; background:#12232ddd; border:1px solid #ffffff24; border-radius:16px; padding:10px 14px; font-size:12px; line-height:1.6; font-variant-numeric:tabular-nums; box-shadow:0 4px 16px #0002; }
   #run-hud strong { font-size:17px; margin-left:10px; } #hud-mass { color:#b5e3d5; }
+  #run-hud.f5 { border-color:#f5c36399; background:#191e34ed; }
+  #run-hud.f5 #hud-form { color:#ffda84; font-weight:800; letter-spacing:.04em; }
   #hud-stage { color:#b5e3d5; font-weight:700; }
   #results { position:absolute; inset:0; z-index:18; display:flex; align-items:center; justify-content:center; padding:calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); background:#071521bf; box-sizing:border-box; touch-action:pan-y; }
   #results .card { display:flex; flex-direction:column; box-sizing:border-box; width:min(560px,100%); max-height:100%; overflow:hidden; border-radius:24px; border:1px solid #c9e1dc38; padding:clamp(16px,3.5vmin,28px); background:#122632; color:#f6f2e7; box-shadow:0 20px 70px #0007; }
@@ -1637,6 +1639,114 @@ function screenToGround(cam, sx, sy, w, h, out) {
   out.x = cam.x + rx * t; out.z = cam.z + rz * t; return out;
 }
 
+// Renderer-only fragments. One draw call, with oldest pieces recycled during dense pickups.
+function createStormDebris(THREE, scene) {
+  const limit = 160, pool = Array.from({length:limit}, () => ({ life:0 }));
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshLambertMaterial(), limit);
+  const dummy = new THREE.Object3D(), tint = new THREE.Color();
+  const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)');
+  mesh.name = 'Storm debris';
+  mesh.frustumCulled = false;
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.visible = false;
+  mesh.count = 0;
+  scene.add(mesh);
+  let cursor = 0;
+  // Width, wall height, depth, ridge rise and roof paint from 03-geometry.
+  const buildings = {
+    shed:[3,2.3,2.4,.9,0x8a8a84], house:[10,4.6,8,3,0x7d5a4e],
+    bighouse:[11,7.5,9,3.4,0x6e6a66], barn:[14,7,10,4.5,0x9a9a94],
+    church:[10,6,16,3.5,0x7a7a76], gingerhouse:[9,5.5,7,3.8,0xfbf6f0]
+  };
+
+  function onEvent(e,G) {
+    if (e.kind !== 'pull' || G.stage !== 'town' || e.tier < 3 || reduced.matches) return;
+    const o = G.objs[e.id], id = o.type.id, paint = o.type.colors[o.colorIndex];
+    const rnd = mulberry32((e.id * 7919 + G.tick) >>> 0);
+    const f5 = G.tier >= 6, s = o.scale, size = o.type.size;
+    const c = Math.cos(o.ry), sn = Math.sin(o.ry);
+    function piece(x,y,z,w,h,d,color,tilt=0) {
+      const p = pool[cursor];
+      cursor = (cursor + 1) % limit;
+      const dx = s*(x*c + z*sn), dz = s*(z*c - x*sn);
+      p.x = o.startX + dx; p.y = s*y; p.z = o.startZ + dz;
+      p.w = s*w; p.h = s*h; p.d = s*d; p.color = color;
+      p.rx = 0; p.ry = o.ry; p.rz = tilt;
+      p.spin = (rnd()<.5 ? -1 : 1)*(2 + rnd()*5);
+      p.vx = dx*2 + (rnd()-.5)*5; p.vz = dz*2 + (rnd()-.5)*5;
+      p.vy = (4 + rnd()*6 + Math.sqrt(o.size))*(f5 ? 1.35 : 1);
+      p.age = 0; p.life = 1.25 + rnd()*.8 + (f5 ? .45 : 0);
+    }
+    if (buildings[id]) {
+      const [w,h,d,r,roof] = buildings[id];
+      for (const side of [-1,1]) {
+        piece(side*w/4,h+r/2,0,Math.hypot(w/2,r),.16,d+.4,roof,-side*Math.atan2(r,w/2));
+        piece(side*w/2,h/2,0,.16,h,d*.65,paint);
+        piece(0,h/2,side*d/2,w*.65,h*.8,.15,paint);
+      }
+      for (let i=0;i<(f5 ? 10 : 5);i++) {
+        piece((rnd()-.5)*w,h*rnd(),(rnd()-.5)*d,w*(.2+.28*rnd()),.18,.32,i%2 ? 0xbb8049 : 0xf1d09b);
+      }
+    } else if (id === 'tree' || id === 'pine') {
+      for (let i=0;i<6;i++) {
+        piece((rnd()-.5)*3,size*(.4+.45*rnd()),(rnd()-.5)*3,2,.45,i%2 ? 1.3 : .35,i%2 ? paint : 0x795033,rnd()*3);
+      }
+    } else if (id === 'silo' || id === 'elevator' || id === 'icecastle' || id === 'igloo') {
+      for (let i=0;i<8;i++) {
+        piece((rnd()-.5)*4,size*(.18+.55*rnd()),(rnd()-.5)*4,size*.16,size*.22,.48,paint);
+      }
+    } else if (id === 'fence' || id === 'table') {
+      for (let i=-2;i<=2;i++) piece(i*.4,.7,0,.28,1.3,.13,paint);
+    } else if (id === 'rv' || id === 'boat' || id === 'bus' || id === 'dumpster') {
+      for (const side of [-1,1]) {
+        piece(0,1,side*.8,size*.32,1,.15,paint);
+        piece(side*size*.22,1.6,0,1.3,.1,1,0x789aaf);
+      }
+    }
+  }
+
+  function reset() {
+    for (const p of pool) p.life = 0;
+    cursor = mesh.count = 0;
+    mesh.visible = false;
+  }
+
+  function update(G,dt) {
+    if (G.stage !== 'town' || reduced.matches) {
+      reset();
+      return;
+    }
+    const radius = G.funnelR(), speed = (G.tier >= 6 ? 4 : 3)*radius + 8;
+    let count = 0;
+    for (const p of pool) {
+      if (!p.life) continue;
+      p.age += dt;
+      if (p.age >= p.life) { p.life = 0; continue; }
+      const dx = p.x-G.pos.x, dz = p.z-G.pos.z, distance = Math.hypot(dx,dz);
+      // Let the roof separate first, then entrain it in the pickup spiral.
+      const wind = Math.min(1,p.age*4)*Math.min(1,3*radius/(distance+.1));
+      const flow = speed/Math.max(distance,radius*.6,.1);
+      const drag = 1-Math.exp(-5*wind*dt);
+      p.vx += ((-dz-.65*dx)*flow-p.vx)*drag;
+      p.vz += ((dx-.65*dz)*flow-p.vz)*drag;
+      p.vy += (wind*17*(1-p.age/p.life)-9.81)*dt;
+      p.x += p.vx*dt; p.y += p.vy*dt; p.z += p.vz*dt;
+      if (p.y <= 0) { p.life = 0; continue; }
+      p.rx += p.spin*dt; p.ry += (2+wind*3)*dt; p.rz += p.spin*.6*dt;
+      const k = Math.min(1,(p.life-p.age)*3);
+      dummy.position.set(p.x,p.y,p.z);
+      dummy.rotation.set(p.rx,p.ry,p.rz,'YXZ');
+      dummy.scale.set(k*p.w,k*p.h,k*p.d);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(count,dummy.matrix);
+      mesh.setColorAt(count++,tint.setHex(p.color));
+    }
+    mesh.count = count;
+    mesh.visible = count > 0;
+    if (count) mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
+  }
+  return {onEvent,update,reset, replacesBuilding: o => !reduced.matches && !!buildings[o.type.id]};
+}
 // =====================================================================================================
 // RENDERER (three.js). Everything visual. Reads game state; never writes logic state.
 // =====================================================================================================
@@ -1791,6 +1901,7 @@ function createRenderer(THREE, canvas, opts) {
   renderer.toneMappingExposure = 1.15;
 
   const scene = new THREE.Scene();
+  const fragments = createStormDebris(THREE, scene);
   const skyColor = new THREE.Color(0xa9c4dd);
   scene.background = skyColor;
   scene.fog = new THREE.Fog(0xb8cbdc, 70, 400);
@@ -2323,6 +2434,11 @@ function createRenderer(THREE, canvas, opts) {
   }
   function setEnvironment(stage, env) {
     stageId = stage; envId = env || (stage === 'town' ? 'town' : 'solar');
+    stormAge = 0;
+    sun.color.setHex(0xffe4bd);
+    hemi.color.setHex(0xcfe0f5);
+    wind.visible = bolt.visible = false;
+    skyDome.material.color.setHex(0xffffff);
     const space = envId !== 'town';
     townGroup.visible = !space; skyDome.visible = !space; skirt.visible = !space; blob.visible = !space;
     stars.visible = envId === 'solar' || envId === 'galaxy'; stars2.visible = false; haze.visible = false; deepStars.visible=space;
@@ -2344,6 +2460,72 @@ function createRenderer(THREE, canvas, opts) {
     const sky = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, toneMapped: false, depthWrite: false })); sky.renderOrder = -10; scene.add(sky); skyDome = sky;
   }
 
+  // F5 wind bands share one static mesh in funnel-radius units. Taper
+  // both ends of each strip so the gaps still reveal the town behind it.
+  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const stormSun = new THREE.Color(0xa7b5fc), stormFill = new THREE.Color(0x9eace9);
+  const stormFog = new THREE.Color(0x596981), stormSky = new THREE.Color(0x59658a);
+  const wind = (() => {
+    const vertices = [], indices = [];
+    for (let j = 0; j < 12; j++) {
+      const base = vertices.length / 3;
+      for (let i = 0; i <= 36; i++) {
+        const t = i / 36, a = j * 2.4 + t * (3 + j % 3);
+        const h = j < 5 ? .02 + .1 * t : .08 + .11 * (j - 5) + .26 * t;
+        const r = j < 5 ? 3.7 - 2.3 * t : 1.35 + 2.7 * h * h;
+        const half = (.035 + .026 * (j % 4)) * Math.sin(Math.PI * t);
+        for (const side of [-half, half]) {
+          vertices.push((r - side) * Math.cos(a), h * T.FUNNEL_HEIGHT + side, (r - side) * Math.sin(a));
+        }
+        const n = base + i * 2;
+        if (i) indices.push(n-2,n-1,n, n,n-1,n+1);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+    geo.setIndex(indices);
+    return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+      color:0xdaf3ff, transparent:true, depthWrite:false, side:THREE.DoubleSide, forceSinglePass:true
+    }));
+  })();
+  const bolt = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position',
+    new THREE.Float32BufferAttribute([
+      0,0,0, .04,.12,0, .04,.12,0, -.01,.1,0, -.01,.1,0, .055,.21,0,
+      .055,.21,0, .02,.24,0, .02,.24,0, .09,.41,0,
+      .055,.21,0, .12,.26,0, .12,.26,0, .14,.32,0
+    ], 3)), new THREE.LineBasicMaterial({color:0xdeeaff, transparent:true, depthWrite:false, fog:false}));
+  wind.name = 'F5 wind';
+  bolt.name = 'F5 lightning';
+  scene.add(wind, bolt);
+  wind.visible = bolt.visible = false;
+  let stormAge = 0;
+  function updateStorm(G, dt, radius) {
+    if (envId !== 'town') return 0;
+    stormAge = G.tier >= 6 ? stormAge + dt : 0;
+    const t = Math.min(1, stormAge / 1.35), strength = t * t * (3 - 2 * t);
+    scene.fog.color.setHex(ENVS.town.sky).lerp(stormFog, strength);
+    skyDome.material.color.setHex(0xffffff).lerp(stormSky, strength);
+    sun.color.setHex(0xffe4bd).lerp(stormSun, strength);
+    hemi.color.setHex(0xcfe0f5).lerp(stormFill, strength);
+    hemi.intensity = 1.1 - .17 * strength;
+    sun.intensity = 2.9 - 1.24 * strength;
+    wind.visible = strength > 0;
+    wind.position.set(G.pos.x, 0, G.pos.z);
+    wind.scale.setScalar(radius);
+    wind.rotation.y = reducedMotion?.matches ? 0 : -stormAge * 2.75;
+    wind.material.opacity = .49 * strength;
+    // Only fade the distant fork itself. Never pulse the scene lighting.
+    const phase = stormAge % 5;
+    bolt.visible = !reducedMotion?.matches && phase > .8 && phase < 2;
+    if (bolt.visible) {
+      const side = Math.floor(stormAge / 5) % 2 ? -1 : 1;
+      bolt.position.set(G.focus.x + side * .36 * G.camDist * Math.min(1, camera.aspect), 0, G.focus.z - .38 * G.camDist);
+      bolt.scale.setScalar(G.camDist);
+      bolt.material.opacity = .85 * strength * Math.sin(Math.PI * (phase - .8) / 1.2) ** 2;
+    }
+    return strength;
+  }
+
   // ---- per-frame update from game state ----
   const shakeRng = mulberry32(9);
   let prevLeanX = 0, prevLeanZ = 0;
@@ -2356,6 +2538,9 @@ function createRenderer(THREE, canvas, opts) {
     updateBeacon(G);
     overview=!!G.overview;
     const fr = G.funnelR(), fh = fr * T.FUNNEL_HEIGHT;
+    fragments.update(G, rdt);
+    const storm = updateStorm(G, rdt, fr);
+    const stormRadius = fr * (1 + .85 * storm);
     // camera
     const shakeAmp = G.shake * G.camDist;
     const sx = (shakeRng() * 2 - 1) * shakeAmp, sy = (shakeRng() * 2 - 1) * shakeAmp, sz = (shakeRng() * 2 - 1) * shakeAmp;
@@ -2395,8 +2580,8 @@ function createRenderer(THREE, canvas, opts) {
     prevLeanX += (leanTx - prevLeanX) * lk; prevLeanZ += (leanTz - prevLeanZ) * lk;
     const accMag = Math.hypot(G.acc.x, G.acc.z) / (T.ACCEL * G.speedScale());
     const squash = 1 - 0.18 * clamp(accMag, 0, 1) + 0.06 * Math.sin(G.tick * 0.35);
-    for (const u of [funnelUniforms, coreMat.uniforms]) { u.uTime.value = G.tick * DT * T.SPIN; u.uLean.value.set(prevLeanX, prevLeanZ); u.uSquash.value = squash; u.uScale.value.set(fr, fh); }
-    coreMat.uniforms.uScale.value.set(fr * 0.55, fh * 0.9);
+    for (const u of [funnelUniforms, coreMat.uniforms]) { u.uTime.value = G.tick * DT * T.SPIN; u.uLean.value.set(prevLeanX, prevLeanZ); u.uSquash.value = squash; u.uScale.value.set(stormRadius, fh); }
+    coreMat.uniforms.uScale.value.set(stormRadius * 0.55, fh * 0.9);
     funnel.position.set(G.pos.x, 0, G.pos.z); core.position.set(G.pos.x, 0, G.pos.z);
     const isBH = form === 'blackhole';
     if (isBH) {
@@ -2421,7 +2606,7 @@ function createRenderer(THREE, canvas, opts) {
       const target = isBH ? bhCenter : funnel.position;
       camera.position.lerp(target, k * 0.985); camera.fov = T.FOV + 40 * k; camera.updateProjectionMatrix(); camera.lookAt(target);
     }
-    skirt.position.set(G.pos.x, 0.06, G.pos.z); skirt.scale.setScalar(fr * 7); skirt.rotation.z = G.tick * 0.05 * T.SPIN;
+    skirt.position.set(G.pos.x, 0.06, G.pos.z); skirt.scale.setScalar(fr * (7 + 5 * storm)); skirt.rotation.z = G.tick * 0.05 * T.SPIN;
     blob.position.set(G.pos.x, 0.05, G.pos.z); blob.scale.setScalar(fr * 1.6);
     // debris ring (tornado: climbs the funnel; black hole: flat streaks circling the disk, fastest at the inner edge)
     const rt = G.tick * DT * T.SPIN;
@@ -2433,12 +2618,12 @@ function createRenderer(THREE, canvas, opts) {
         y = fr * T.BH_Y + Math.sin(rt * 3 + d.spin) * 0.08 * fr - rr * 0.28 * Math.sin(a); lx = 0; lz = 0;
       } else {
         a = d.a0 + rt * d.w * (5.5 / (0.6 + d.h * 2));
-        rr = fr * d.r * (0.45 + 1.4 * d.h) * (1 + 0.15 * Math.sin(rt * 3 + d.a0));
+        rr = stormRadius * d.r * (0.45 + 1.4 * d.h) * (1 + 0.15 * Math.sin(rt * 3 + d.a0));
         y = d.h * fh * 0.85 + 0.2 + Math.sin(rt * 2 + d.spin) * 0.3 * fr;
         lx = prevLeanX * d.h * d.h; lz = prevLeanZ * d.h * d.h;
       }
       dummy.position.set(G.pos.x + Math.cos(a) * rr + lx, y, G.pos.z + Math.sin(a) * rr + lz);
-      const cs = d.s * (0.5 + Math.pow(fr, 0.8) * 0.8);
+      const cs = d.s * (1 + .65 * storm) * (0.5 + Math.pow(fr, 0.8) * 0.8);
       if (isBH) { dummy.rotation.set(rt * 3 + d.spin, a, d.spin); dummy.scale.setScalar(cs); }
       else {
         // around the tornado each chip is a thin horizontal streak lying along its orbit: spinning lines, not balls
@@ -2450,6 +2635,8 @@ function createRenderer(THREE, canvas, opts) {
     ring.instanceMatrix.needsUpdate = true;
     // absorbing objects: anticipation (lift + shake), then spiral in, shrink, tumble
     for (const o of G.absorbing) {
+      // The detached halves and wall panels replace the solid house during pickup.
+      if (G.stage === 'town' && fragments.replacesBuilding(o)) { hideInstance(o); continue; }
       const t = o.absorbT, ant = T.SPIRAL_ANTICIPATION;
       let x, y, z, s, rx, rz;
       if (t < ant) { const k = t / ant; x = o.startX + Math.sin(G.tick * 1.3) * 0.06 * o.size; z = o.startZ + Math.cos(G.tick * 1.7) * 0.06 * o.size; y = easeOut(k) * o.size * 0.35; s = o.scale * (1 + 0.12 * k); rx = k * 0.3; rz = Math.sin(G.tick * 0.9) * 0.15 * k; }
@@ -2458,6 +2645,19 @@ function createRenderer(THREE, canvas, opts) {
         const ang = o.spiralA + easeIn(k) * TAU * 1.25 + k * 2;
         const rad = lerp(o.spiralR, fr * (isBH ? 0.25 : 0.4), easeIn(k));
         x = G.pos.x + Math.cos(ang) * rad; z = G.pos.z + Math.sin(ang) * rad; y = isBH ? lerp(o.size * 0.35, fr * T.BH_Y, easeIn(k)) : o.size * 0.35 + easeIn(k) * fh * 0.7; s = o.scale * (1.12 - 1.0 * easeIn(k)); rx = k * 5; rz = k * 3;
+      }
+      if (!reducedMotion?.matches && (o.type.id === 'car' || o.type.id === 'bus' || o.type.id === 'rv')) {
+        // Wind catches one side first. Lift the chassis clear before it rolls
+        // end over end, retaining its silhouette until it enters the funnel.
+        const lift = Math.min(1, t / ant), flight = Math.max(0, (t - ant) / (1 - ant));
+        const side = o.id % 2 ? -1 : 1;
+        const arc = Math.sin(Math.PI * flight);
+        y += o.size * (.26 * lift + .65 * arc);
+        x += Math.cos(o.spiralA) * fr * arc;
+        z += Math.sin(o.spiralA) * fr * arc;
+        rz = side * (.45 * lift + TAU * flight * flight);
+        rx = .12 * lift + flight * (o.type.id === 'car' ? 4.2 : 2.6);
+        s = o.scale * (1 - .9 * flight ** 4);
       }
       setInstance(o, x, y, z, o.ry + t * 4, rx, rz, Math.max(0.001, s));
     }
@@ -2495,6 +2695,7 @@ function createRenderer(THREE, canvas, opts) {
   const FURNISHED = { house: 18, bighouse: 26, barn: 14, church: 22, shed: 6, rv: 8, bus: 10 };
   // react to game events (visual side only)
   function onEvent(e, G) {
+    fragments.onEvent(e, G);
     const fr = G.funnelR();
     if (e.kind === 'absorb') {
       const o = G.objs[e.id]; hideInstance(o);
@@ -2560,7 +2761,7 @@ function createRenderer(THREE, canvas, opts) {
     for(const {o,matrix} of planetMatrices){o.mesh.setMatrixAt(o.inst,matrix);o.mesh.instanceMatrix.needsUpdate=true;}
     for(const {mesh,matrix} of ringMatrices){mesh.matrix.copy(matrix);mesh.matrixWorldNeedsUpdate=true;}
   }
-  function reset() { funnelUniforms.uColor.value.copy(dustColor); coreMat.uniforms.uColor.value.setHex(0x7d7267); for (let i = 0; i < PN; i++) P.life[i] = 0; rattling.length = 0; finaleK = 0; }
+  function reset() { fragments.reset(); funnelUniforms.uColor.value.copy(dustColor); coreMat.uniforms.uColor.value.setHex(0x7d7267); for (let i = 0; i < PN; i++) P.life[i] = 0; rattling.length = 0; finaleK = 0; }
   return { renderer, scene, camera, buildObjects, update, render, resize, onEvent, objectVisible, reset, setEnvironment, setTheme, setColor, setForm, setFinale, get form() { return form; }, get width() { return width; }, get height() { return height; } };
 }
 
@@ -2659,6 +2860,11 @@ function createAudio() {
         const o = G.objs[e.id]; if (o) layer(materialOf(o.type.id), f, e.frac);
         if (e.frac > 0.4) thump(0.25 + 0.3 * e.frac, 0.25 + 0.3 * e.frac, 180 - 100 * e.frac);
       } else if (e.kind === 'rattle') { tone(70, 0.22, 'sine', 0.25, 45); thump(0.12, 0.08, 900); }
+      else if (e.kind === 'tierup' && e.tier === 6 && G.stage === 'town') {
+        // A single low roll beneath the wind as the funnel opens.
+        thump(0.48, 1.65, 155);
+        tone(132, 1.3, 'sine', 0.16, 48);
+      }
       else if (e.kind === 'tierup') { [0, 0.09, 0.18, 0.3].forEach((d, i) => setTimeout(() => tone([523, 659, 784, 1047][i], 0.5, 'triangle', 0.22), d * 1000)); thump(0.4, 0.8, 120); }
       else if (e.kind === 'supersize') { tone(160, 1.1, 'sawtooth', 0.08, 1300); [0, 0.12, 0.24, 0.36, 0.5].forEach((d, i) => setTimeout(() => tone([392, 523, 659, 784, 1047][i], 0.7, 'triangle', 0.2), 300 + d * 1000)); thump(0.45, 1.0, 140); }
       else if (e.kind === 'timeup') { tone(900, 0.9, 'sine', 0.12, 120); thump(0.35, 0.9, 200); }
@@ -3259,7 +3465,9 @@ function boot() {
   function updateRunHud() {
     hud.classList.toggle('hidden',!app.running||app.resultsOpen||!!app.finale||!!app.G.overview);
     const s=summarizeRun(app.run),town=app.G.stage==='town';
-    readout('hud-form',town?'Tornado':'Black hole');
+    const strength = app.G.tier - 1;
+    readout('hud-form', town ? (strength ? 'F' + strength + ' tornado' : 'Dust devil') : 'Black hole');
+    hud.classList.toggle('f5', town && strength === 5);
     readout('hud-time',formatDuration(town?s.tornadoSeconds:s.blackholeSeconds));
     readout('hud-total',formatDuration(s.totalSeconds));
     readout('hud-mass',(town?'Farm city consumed: ':'Game universe consumed: ')+formatPercent(town?s.tornadoPercent:s.blackholePercent));

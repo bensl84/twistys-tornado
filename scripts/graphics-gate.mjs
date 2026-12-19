@@ -60,6 +60,40 @@ try{
  const portrait=await settings();check('portrait backing dimensions and no failure overlay',portrait.width===1640&&portrait.height===2360&&!await page.locator('#fail').isVisible(),portrait);
  const portraitPath=join(output,'town-portrait.png');await page.screenshot({path:portraitPath});report.screenshots.push({view:'town-portrait',path:portraitPath,viewport:'820x1180',dpr:2,seed:1});
  await page.setViewportSize({width:1180,height:820});
+ // Use real pull events and a fixed seed, with the normal game loop stopped.
+ for (const reduced of [false, true]) {
+  await page.emulateMedia({reducedMotion:reduced?'reduce':'no-preference'});
+  const storm=await page.evaluate(()=>{
+   __app.G.seed=1;
+   __jumpStage('town');
+   const {G,R}=__app, mesh=name=>R.scene.getObjectByName(name);
+   const wind=mesh('F5 wind'), bolt=mesh('F5 lightning'), debris=mesh('Storm debris');
+   const initialFog=R.scene.fog.color.getHex();
+   G.power=24;
+   TornadoGame.checkTierUps(G);
+   const house=G.objs.find(o=>o.type.id==='house');
+   Object.assign(G.pos,{x:house.x,z:house.z});
+   for(let i=0;i<84;i++){
+    TornadoGame.stepGame(G);
+    R.update(G,1/60);
+   }
+   R.render();
+   return {tier:G.tier, wind:wind.visible, bolt:bolt.visible, debris:debris.count,
+    finite:debris.instanceMatrix.array.every(Number.isFinite), changed:R.scene.fog.color.getHex()!==initialFog,
+    pulled:G.events.some(e=>e.kind==='pull'&&e.id===house.id),initialFog};
+  });
+  check('F5 house pickup with '+(reduced?'reduced':'full')+' motion',storm.tier===6&&storm.pulled&&storm.wind&&storm.changed&&storm.finite&&
+    (reduced?!storm.bolt&&storm.debris===0:storm.bolt&&storm.debris>0&&storm.debris<=160),storm);
+  const reset=await page.evaluate(()=>{
+   const scene=__app.R.scene,clear=()=>['F5 wind','F5 lightning','Storm debris'].every(name=>!scene.getObjectByName(name).visible);
+   __jumpStage('solar');
+   const space=clear();
+   __jumpStage('town');
+   return {space,town:clear(),fog:scene.fog.color.getHex()};
+  });
+  check('Storm clears in space and on replay ('+(reduced?'reduced':'full')+')',reset.space&&reset.town&&reset.fog===storm.initialFog,reset);
+ }
+ await page.emulateMedia({reducedMotion:'no-preference'});
  const cycles=[];
  for(let cycle=0;cycle<3;cycle++){
   const memory={};for(const stage of ['town','solar','galaxy','universe']){memory[stage]=await page.evaluate(stage=>{__jumpStage(stage);__app.R.update(__app.G,0);__app.R.render();return {...__app.R.renderer.info.memory};},stage);}cycles.push(memory);

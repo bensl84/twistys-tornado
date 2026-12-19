@@ -189,7 +189,9 @@ function boot() {
   function updateRunHud() {
     hud.classList.toggle('hidden',!app.running||app.resultsOpen||!!app.finale||!!app.G.overview);
     const s=summarizeRun(app.run),town=app.G.stage==='town';
-    readout('hud-form',town?'Tornado':'Black hole');
+    const strength = app.G.tier - 1;
+    readout('hud-form', town ? (strength ? 'F' + strength + ' tornado' : 'Dust devil') : 'Black hole');
+    hud.classList.toggle('f5', town && strength === 5);
     readout('hud-time',formatDuration(town?s.tornadoSeconds:s.blackholeSeconds));
     readout('hud-total',formatDuration(s.totalSeconds));
     readout('hud-mass',(town?'Farm city consumed: ':'Game universe consumed: ')+formatPercent(town?s.tornadoPercent:s.blackholePercent));

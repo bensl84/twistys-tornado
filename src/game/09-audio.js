@@ -93,6 +93,11 @@ function createAudio() {
         const o = G.objs[e.id]; if (o) layer(materialOf(o.type.id), f, e.frac);
         if (e.frac > 0.4) thump(0.25 + 0.3 * e.frac, 0.25 + 0.3 * e.frac, 180 - 100 * e.frac);
       } else if (e.kind === 'rattle') { tone(70, 0.22, 'sine', 0.25, 45); thump(0.12, 0.08, 900); }
+      else if (e.kind === 'tierup' && e.tier === 6 && G.stage === 'town') {
+        // A single low roll beneath the wind as the funnel opens.
+        thump(0.48, 1.65, 155);
+        tone(132, 1.3, 'sine', 0.16, 48);
+      }
       else if (e.kind === 'tierup') { [0, 0.09, 0.18, 0.3].forEach((d, i) => setTimeout(() => tone([523, 659, 784, 1047][i], 0.5, 'triangle', 0.22), d * 1000)); thump(0.4, 0.8, 120); }
       else if (e.kind === 'supersize') { tone(160, 1.1, 'sawtooth', 0.08, 1300); [0, 0.12, 0.24, 0.36, 0.5].forEach((d, i) => setTimeout(() => tone([392, 523, 659, 784, 1047][i], 0.7, 'triangle', 0.2), 300 + d * 1000)); thump(0.45, 1.0, 140); }
       else if (e.kind === 'timeup') { tone(900, 0.9, 'sine', 0.12, 120); thump(0.35, 0.9, 200); }

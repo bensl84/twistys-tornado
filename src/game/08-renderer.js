@@ -152,6 +152,7 @@ function createRenderer(THREE, canvas, opts) {
   renderer.toneMappingExposure = 1.15;
 
   const scene = new THREE.Scene();
+  const fragments = createStormDebris(THREE, scene);
   const skyColor = new THREE.Color(0xa9c4dd);
   scene.background = skyColor;
   scene.fog = new THREE.Fog(0xb8cbdc, 70, 400);
@@ -684,6 +685,11 @@ function createRenderer(THREE, canvas, opts) {
   }
   function setEnvironment(stage, env) {
     stageId = stage; envId = env || (stage === 'town' ? 'town' : 'solar');
+    stormAge = 0;
+    sun.color.setHex(0xffe4bd);
+    hemi.color.setHex(0xcfe0f5);
+    wind.visible = bolt.visible = false;
+    skyDome.material.color.setHex(0xffffff);
     const space = envId !== 'town';
     townGroup.visible = !space; skyDome.visible = !space; skirt.visible = !space; blob.visible = !space;
     stars.visible = envId === 'solar' || envId === 'galaxy'; stars2.visible = false; haze.visible = false; deepStars.visible=space;
@@ -705,6 +711,72 @@ function createRenderer(THREE, canvas, opts) {
     const sky = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, toneMapped: false, depthWrite: false })); sky.renderOrder = -10; scene.add(sky); skyDome = sky;
   }
 
+  // F5 wind bands share one static mesh in funnel-radius units. Taper
+  // both ends of each strip so the gaps still reveal the town behind it.
+  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const stormSun = new THREE.Color(0xa7b5fc), stormFill = new THREE.Color(0x9eace9);
+  const stormFog = new THREE.Color(0x596981), stormSky = new THREE.Color(0x59658a);
+  const wind = (() => {
+    const vertices = [], indices = [];
+    for (let j = 0; j < 12; j++) {
+      const base = vertices.length / 3;
+      for (let i = 0; i <= 36; i++) {
+        const t = i / 36, a = j * 2.4 + t * (3 + j % 3);
+        const h = j < 5 ? .02 + .1 * t : .08 + .11 * (j - 5) + .26 * t;
+        const r = j < 5 ? 3.7 - 2.3 * t : 1.35 + 2.7 * h * h;
+        const half = (.035 + .026 * (j % 4)) * Math.sin(Math.PI * t);
+        for (const side of [-half, half]) {
+          vertices.push((r - side) * Math.cos(a), h * T.FUNNEL_HEIGHT + side, (r - side) * Math.sin(a));
+        }
+        const n = base + i * 2;
+        if (i) indices.push(n-2,n-1,n, n,n-1,n+1);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+    geo.setIndex(indices);
+    return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+      color:0xdaf3ff, transparent:true, depthWrite:false, side:THREE.DoubleSide, forceSinglePass:true
+    }));
+  })();
+  const bolt = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position',
+    new THREE.Float32BufferAttribute([
+      0,0,0, .04,.12,0, .04,.12,0, -.01,.1,0, -.01,.1,0, .055,.21,0,
+      .055,.21,0, .02,.24,0, .02,.24,0, .09,.41,0,
+      .055,.21,0, .12,.26,0, .12,.26,0, .14,.32,0
+    ], 3)), new THREE.LineBasicMaterial({color:0xdeeaff, transparent:true, depthWrite:false, fog:false}));
+  wind.name = 'F5 wind';
+  bolt.name = 'F5 lightning';
+  scene.add(wind, bolt);
+  wind.visible = bolt.visible = false;
+  let stormAge = 0;
+  function updateStorm(G, dt, radius) {
+    if (envId !== 'town') return 0;
+    stormAge = G.tier >= 6 ? stormAge + dt : 0;
+    const t = Math.min(1, stormAge / 1.35), strength = t * t * (3 - 2 * t);
+    scene.fog.color.setHex(ENVS.town.sky).lerp(stormFog, strength);
+    skyDome.material.color.setHex(0xffffff).lerp(stormSky, strength);
+    sun.color.setHex(0xffe4bd).lerp(stormSun, strength);
+    hemi.color.setHex(0xcfe0f5).lerp(stormFill, strength);
+    hemi.intensity = 1.1 - .17 * strength;
+    sun.intensity = 2.9 - 1.24 * strength;
+    wind.visible = strength > 0;
+    wind.position.set(G.pos.x, 0, G.pos.z);
+    wind.scale.setScalar(radius);
+    wind.rotation.y = reducedMotion?.matches ? 0 : -stormAge * 2.75;
+    wind.material.opacity = .49 * strength;
+    // Only fade the distant fork itself. Never pulse the scene lighting.
+    const phase = stormAge % 5;
+    bolt.visible = !reducedMotion?.matches && phase > .8 && phase < 2;
+    if (bolt.visible) {
+      const side = Math.floor(stormAge / 5) % 2 ? -1 : 1;
+      bolt.position.set(G.focus.x + side * .36 * G.camDist * Math.min(1, camera.aspect), 0, G.focus.z - .38 * G.camDist);
+      bolt.scale.setScalar(G.camDist);
+      bolt.material.opacity = .85 * strength * Math.sin(Math.PI * (phase - .8) / 1.2) ** 2;
+    }
+    return strength;
+  }
+
   // ---- per-frame update from game state ----
   const shakeRng = mulberry32(9);
   let prevLeanX = 0, prevLeanZ = 0;
@@ -717,6 +789,9 @@ function createRenderer(THREE, canvas, opts) {
     updateBeacon(G);
     overview=!!G.overview;
     const fr = G.funnelR(), fh = fr * T.FUNNEL_HEIGHT;
+    fragments.update(G, rdt);
+    const storm = updateStorm(G, rdt, fr);
+    const stormRadius = fr * (1 + .85 * storm);
     // camera
     const shakeAmp = G.shake * G.camDist;
     const sx = (shakeRng() * 2 - 1) * shakeAmp, sy = (shakeRng() * 2 - 1) * shakeAmp, sz = (shakeRng() * 2 - 1) * shakeAmp;
@@ -756,8 +831,8 @@ function createRenderer(THREE, canvas, opts) {
     prevLeanX += (leanTx - prevLeanX) * lk; prevLeanZ += (leanTz - prevLeanZ) * lk;
     const accMag = Math.hypot(G.acc.x, G.acc.z) / (T.ACCEL * G.speedScale());
     const squash = 1 - 0.18 * clamp(accMag, 0, 1) + 0.06 * Math.sin(G.tick * 0.35);
-    for (const u of [funnelUniforms, coreMat.uniforms]) { u.uTime.value = G.tick * DT * T.SPIN; u.uLean.value.set(prevLeanX, prevLeanZ); u.uSquash.value = squash; u.uScale.value.set(fr, fh); }
-    coreMat.uniforms.uScale.value.set(fr * 0.55, fh * 0.9);
+    for (const u of [funnelUniforms, coreMat.uniforms]) { u.uTime.value = G.tick * DT * T.SPIN; u.uLean.value.set(prevLeanX, prevLeanZ); u.uSquash.value = squash; u.uScale.value.set(stormRadius, fh); }
+    coreMat.uniforms.uScale.value.set(stormRadius * 0.55, fh * 0.9);
     funnel.position.set(G.pos.x, 0, G.pos.z); core.position.set(G.pos.x, 0, G.pos.z);
     const isBH = form === 'blackhole';
     if (isBH) {
@@ -782,7 +857,7 @@ function createRenderer(THREE, canvas, opts) {
       const target = isBH ? bhCenter : funnel.position;
       camera.position.lerp(target, k * 0.985); camera.fov = T.FOV + 40 * k; camera.updateProjectionMatrix(); camera.lookAt(target);
     }
-    skirt.position.set(G.pos.x, 0.06, G.pos.z); skirt.scale.setScalar(fr * 7); skirt.rotation.z = G.tick * 0.05 * T.SPIN;
+    skirt.position.set(G.pos.x, 0.06, G.pos.z); skirt.scale.setScalar(fr * (7 + 5 * storm)); skirt.rotation.z = G.tick * 0.05 * T.SPIN;
     blob.position.set(G.pos.x, 0.05, G.pos.z); blob.scale.setScalar(fr * 1.6);
     // debris ring (tornado: climbs the funnel; black hole: flat streaks circling the disk, fastest at the inner edge)
     const rt = G.tick * DT * T.SPIN;
@@ -794,12 +869,12 @@ function createRenderer(THREE, canvas, opts) {
         y = fr * T.BH_Y + Math.sin(rt * 3 + d.spin) * 0.08 * fr - rr * 0.28 * Math.sin(a); lx = 0; lz = 0;
       } else {
         a = d.a0 + rt * d.w * (5.5 / (0.6 + d.h * 2));
-        rr = fr * d.r * (0.45 + 1.4 * d.h) * (1 + 0.15 * Math.sin(rt * 3 + d.a0));
+        rr = stormRadius * d.r * (0.45 + 1.4 * d.h) * (1 + 0.15 * Math.sin(rt * 3 + d.a0));
         y = d.h * fh * 0.85 + 0.2 + Math.sin(rt * 2 + d.spin) * 0.3 * fr;
         lx = prevLeanX * d.h * d.h; lz = prevLeanZ * d.h * d.h;
       }
       dummy.position.set(G.pos.x + Math.cos(a) * rr + lx, y, G.pos.z + Math.sin(a) * rr + lz);
-      const cs = d.s * (0.5 + Math.pow(fr, 0.8) * 0.8);
+      const cs = d.s * (1 + .65 * storm) * (0.5 + Math.pow(fr, 0.8) * 0.8);
       if (isBH) { dummy.rotation.set(rt * 3 + d.spin, a, d.spin); dummy.scale.setScalar(cs); }
       else {
         // around the tornado each chip is a thin horizontal streak lying along its orbit: spinning lines, not balls
@@ -811,6 +886,8 @@ function createRenderer(THREE, canvas, opts) {
     ring.instanceMatrix.needsUpdate = true;
     // absorbing objects: anticipation (lift + shake), then spiral in, shrink, tumble
     for (const o of G.absorbing) {
+      // The detached halves and wall panels replace the solid house during pickup.
+      if (G.stage === 'town' && fragments.replacesBuilding(o)) { hideInstance(o); continue; }
       const t = o.absorbT, ant = T.SPIRAL_ANTICIPATION;
       let x, y, z, s, rx, rz;
       if (t < ant) { const k = t / ant; x = o.startX + Math.sin(G.tick * 1.3) * 0.06 * o.size; z = o.startZ + Math.cos(G.tick * 1.7) * 0.06 * o.size; y = easeOut(k) * o.size * 0.35; s = o.scale * (1 + 0.12 * k); rx = k * 0.3; rz = Math.sin(G.tick * 0.9) * 0.15 * k; }
@@ -819,6 +896,19 @@ function createRenderer(THREE, canvas, opts) {
         const ang = o.spiralA + easeIn(k) * TAU * 1.25 + k * 2;
         const rad = lerp(o.spiralR, fr * (isBH ? 0.25 : 0.4), easeIn(k));
         x = G.pos.x + Math.cos(ang) * rad; z = G.pos.z + Math.sin(ang) * rad; y = isBH ? lerp(o.size * 0.35, fr * T.BH_Y, easeIn(k)) : o.size * 0.35 + easeIn(k) * fh * 0.7; s = o.scale * (1.12 - 1.0 * easeIn(k)); rx = k * 5; rz = k * 3;
+      }
+      if (!reducedMotion?.matches && (o.type.id === 'car' || o.type.id === 'bus' || o.type.id === 'rv')) {
+        // Wind catches one side first. Lift the chassis clear before it rolls
+        // end over end, retaining its silhouette until it enters the funnel.
+        const lift = Math.min(1, t / ant), flight = Math.max(0, (t - ant) / (1 - ant));
+        const side = o.id % 2 ? -1 : 1;
+        const arc = Math.sin(Math.PI * flight);
+        y += o.size * (.26 * lift + .65 * arc);
+        x += Math.cos(o.spiralA) * fr * arc;
+        z += Math.sin(o.spiralA) * fr * arc;
+        rz = side * (.45 * lift + TAU * flight * flight);
+        rx = .12 * lift + flight * (o.type.id === 'car' ? 4.2 : 2.6);
+        s = o.scale * (1 - .9 * flight ** 4);
       }
       setInstance(o, x, y, z, o.ry + t * 4, rx, rz, Math.max(0.001, s));
     }
@@ -856,6 +946,7 @@ function createRenderer(THREE, canvas, opts) {
   const FURNISHED = { house: 18, bighouse: 26, barn: 14, church: 22, shed: 6, rv: 8, bus: 10 };
   // react to game events (visual side only)
   function onEvent(e, G) {
+    fragments.onEvent(e, G);
     const fr = G.funnelR();
     if (e.kind === 'absorb') {
       const o = G.objs[e.id]; hideInstance(o);
@@ -921,7 +1012,7 @@ function createRenderer(THREE, canvas, opts) {
     for(const {o,matrix} of planetMatrices){o.mesh.setMatrixAt(o.inst,matrix);o.mesh.instanceMatrix.needsUpdate=true;}
     for(const {mesh,matrix} of ringMatrices){mesh.matrix.copy(matrix);mesh.matrixWorldNeedsUpdate=true;}
   }
-  function reset() { funnelUniforms.uColor.value.copy(dustColor); coreMat.uniforms.uColor.value.setHex(0x7d7267); for (let i = 0; i < PN; i++) P.life[i] = 0; rattling.length = 0; finaleK = 0; }
+  function reset() { fragments.reset(); funnelUniforms.uColor.value.copy(dustColor); coreMat.uniforms.uColor.value.setHex(0x7d7267); for (let i = 0; i < PN; i++) P.life[i] = 0; rattling.length = 0; finaleK = 0; }
   return { renderer, scene, camera, buildObjects, update, render, resize, onEvent, objectVisible, reset, setEnvironment, setTheme, setColor, setForm, setFinale, get form() { return form; }, get width() { return width; }, get height() { return height; } };
 }
 

@@ -59,7 +59,10 @@ function createTides(THREE, scene, reduced) {
   geometry.setAttribute('piece',new THREE.Float32BufferAttribute(pieces,3));
   geometry.setAttribute('face',new THREE.Float32BufferAttribute(faces,1));
   geometry.setIndex(indices);
-  const plain = geometry.clone();
+  // Only the draw range differs. Share all five vertex buffers and the index.
+  const plain = new THREE.BufferGeometry();
+  for (const [key, attr] of Object.entries(geometry.attributes)) plain.setAttribute(key, attr);
+  plain.setIndex(geometry.index);
   plain.setDrawRange(0,shellCount);
   const vertexShader = `
     attribute vec3 piece;

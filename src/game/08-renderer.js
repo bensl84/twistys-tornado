@@ -727,6 +727,8 @@ function createRenderer(THREE, canvas, opts) {
     beaconMat.uniforms.uSolid.value = solid ? 1 : 0; beaconMat.uniforms.uColor.value.setHex(solid ? 0xff8a1a : 0xffd447);
   }
   function setEnvironment(stage, env) {
+    // Build once alongside the level, keeping geometry work off the pickup frame.
+    if (stage === 'solar' && !reducedMotion?.matches) tides ??= createTides(THREE, scene, reducedMotion);
     stageId = stage; envId = env || (stage === 'town' ? 'town' : 'solar');
     stormAge = 0;
     sun.color.setHex(0xffe4bd);

@@ -13,14 +13,16 @@ import { createServer, openStore, summary } from './server.mjs';
 test('packaged iOS analytics measures gameplay only after opt-in and persists outage queue', {timeout:90000}, async()=>{
   const directory=await mkdtemp(join(tmpdir(),'twisty-native-metrics-'));
   const db=openStore(join(directory,'data.sqlite'));
-  const app=createServer({db,allowedOrigins:[],allowNative:true,adminUser:'ben',adminPassword:'secret'});
+  const token='b'.repeat(43);
+  const app=createServer({db,allowedOrigins:[],allowNative:true,pilotToken:token,adminUser:'ben',adminPassword:'secret'});
   const file=join(directory,'index.html');
   let browser, offline=false, sent=0;
   const saved=new Map();
   try{
     await writeFile(file,build('ios'));
     await new Promise(resolve=>app.server.listen(0,'127.0.0.1',resolve));
-    const endpoint='http://127.0.0.1:'+app.server.address().port+'/v1/events';
+    await new Promise(resolve=>app.ingress.listen(0,'127.0.0.1',resolve));
+    const endpoint='http://127.0.0.1:'+app.ingress.address().port+'/v1/events';
     browser=await chromium.launch({
       ...(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{}),
       args:['--use-angle=swiftshader','--enable-unsafe-swiftshader'],
@@ -30,7 +32,7 @@ test('packaged iOS analytics measures gameplay only after opt-in and persists ou
     await page.exposeFunction('nativeSend',async payload=>{
       sent++;
       if(offline)return {status:503};
-      const res=await fetch(endpoint,{method:'POST',headers:{'X-Twisty-Client':'ios','Content-Type':'application/json'},body:payload});
+      const res=await fetch(endpoint,{method:'POST',headers:{'X-Twisty-Client':'ios','X-Twisty-Pilot':token,'Content-Type':'application/json'},body:payload});
       return {status:res.status,...await res.json()};
     });
     await page.exposeFunction('saveMetrics',(key,value)=>value===null?saved.delete(key):saved.set(key,value));
@@ -85,7 +87,7 @@ test('packaged iOS analytics measures gameplay only after opt-in and persists ou
     const tab2=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:0.5,offline:true,reducedMotion:'reduce'});
     tab2.on('pageerror',error=>errors.push(error.message));
     await tab2.exposeFunction('nativeSend',async payload=>{
-      const res=await fetch(endpoint,{method:'POST',headers:{'X-Twisty-Client':'ios','Content-Type':'application/json'},body:payload});
+      const res=await fetch(endpoint,{method:'POST',headers:{'X-Twisty-Client':'ios','X-Twisty-Pilot':token,'Content-Type':'application/json'},body:payload});
       return {status:res.status,...await res.json()};
     });
     await tab2.exposeFunction('saveMetrics',(key,value)=>value===null?saved.delete(key):saved.set(key,value));
@@ -102,13 +104,14 @@ test('packaged iOS analytics measures gameplay only after opt-in and persists ou
     assert.equal(saved.has('twisty-metrics-pending-v1'),false);
     assert.equal(saved.has('twisty-metrics-preference-v1'),false);
     const dashboard=await browser.newPage({httpCredentials:{username:'ben',password:'secret'}});
-    await dashboard.goto(endpoint.replace('/v1/events','/'));
+    await dashboard.goto('http://127.0.0.1:'+app.server.address().port+'/');
     await dashboard.locator('#cards .card',{hasText:'Average observed playtime'}).waitFor();
     assert.match(await dashboard.locator('#cards .card',{hasText:'Average observed playtime'}).innerText(),/1m 1[0-9]s/);
     assert.match(await dashboard.locator('#challenges .card',{hasText:'Leaves'}).innerText(),/^1\s+Leaves/);
     assert.deepEqual(errors,[]);
   }finally{
     if(browser)await browser.close();
+    if(app.ingress.listening)await new Promise(resolve=>app.ingress.close(resolve));
     if(app.server.listening)await new Promise(resolve=>app.server.close(resolve));
     db.close();await rm(directory,{recursive:true,force:true});
   }

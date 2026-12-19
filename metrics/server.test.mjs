@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { openStore, ingest, summary, createServer, validateEvent, cleanup } from './server.mjs';
+import { openStore, ingest, summary, createServer, validateEvent, cleanup, setCollectionPaused } from './server.mjs';
 
 test('the loaded game build and service-worker cache build agree',()=>{
   const html=readFileSync(join(dirname(fileURLToPath(import.meta.url)),'..','index.html'),'utf8');
@@ -69,7 +69,7 @@ test('admin read is private, origin is restricted and server kill switch stops i
     res=await fetch(url+'/v1/events',{method:'POST',headers:{Origin:'https://evil.example','Content-Type':'application/json'},body:payload});assert.equal(res.status,403);
     res=await fetch(url+'/v1/events',{method:'POST',headers:{Origin:'http://127.0.0.1:8000','Content-Type':'application/json'},body:payload});assert.equal(res.status,200);assert.deepEqual((await res.json()).acked,[e.id]);
     res=await fetch(url+'/api/summary',{headers:{Authorization:'Basic '+Buffer.from('ben:secret').toString('base64')}});assert.equal(res.status,200);assert.equal((await res.json()).recent.starts,1);
-    res=await fetch(url+'/api/collection',{method:'POST',headers:{Authorization:'Basic '+Buffer.from('ben:secret').toString('base64')}});assert.equal(res.status,200);assert.equal((await res.json()).collecting,false);
+    res=await fetch(url+'/api/collection',{method:'POST',headers:{Authorization:'Basic '+Buffer.from('ben:secret').toString('base64'),'X-Twisty-Admin':'pause'}});assert.equal(res.status,200);assert.equal((await res.json()).collecting,false);
     res=await fetch(url+'/v1/events',{method:'POST',headers:{Origin:'http://127.0.0.1:8000','Content-Type':'application/json'},body:payload});assert.equal(res.status,503);
   }finally{await new Promise(resolve=>app.server.close(resolve));f.done();}
 });
@@ -153,4 +153,37 @@ test('native ingress is explicit and admin metrics remain private',async()=>{
     assert.equal(res.status,200);assert.deepEqual((await res.json()).acked,[e.id]);
     assert.equal((await fetch(url+'/api/summary')).status,401);
   }finally{await new Promise(resolve=>app.server.close(resolve));f.done();}
+});
+
+test('hosted pilot uses a distinct ingress, access key, and persistent pause',async()=>{
+  const f=fixture(),token='a'.repeat(43);
+  let app=createServer({db:f.db,allowedOrigins:[],allowNative:true,pilotToken:token,adminUser:'ben',adminPassword:'test'});
+  const listen=async listener=>{await new Promise(resolve=>listener.listen(0,'127.0.0.1',resolve));return 'http://127.0.0.1:'+listener.address().port;};
+  const close=async listener=>{if(listener.listening)await new Promise(resolve=>listener.close(resolve));};
+  const authorization='Basic '+Buffer.from('ben:test').toString('base64');
+  const e=event(randomUUID(),randomUUID(),1,'run_start'),body=JSON.stringify({events:[e]});
+  const headers={'Content-Type':'application/json','X-Twisty-Client':'ios'};
+  const post=(url,access)=>fetch(url+'/v1/events',{method:'POST',headers:{...headers,...(access?{'X-Twisty-Pilot':access}:{})},body});
+  try{
+    let publicURL=await listen(app.ingress),privateURL=await listen(app.server);
+    assert.equal((await fetch(publicURL+'/health')).status,200);
+    for(const path of ['/','/api/summary','/api/collection']){
+      assert.equal((await fetch(publicURL+path,{headers:{Authorization:authorization}})).status,404);
+    }
+    assert.equal((await post(publicURL)).status,403);
+    assert.equal((await post(publicURL,'wrong')).status,403);
+    assert.equal((await post(publicURL,token)).status,200);
+    assert.equal((await fetch(privateURL+'/api/summary')).status,401);
+    assert.equal((await fetch(privateURL+'/api/summary',{headers:{Authorization:authorization}})).status,200);
+    assert.equal((await fetch(privateURL+'/api/collection',{method:'POST',headers:{Authorization:authorization}})).status,403);
+    assert.equal((await fetch(privateURL+'/api/collection',{method:'POST',headers:{Authorization:authorization,'X-Twisty-Admin':'pause'}})).status,200);
+    assert.equal((await post(publicURL,token)).status,503);
+    await close(app.ingress);await close(app.server);
+    app=createServer({db:f.db,allowedOrigins:[],allowNative:true,pilotToken:token,adminUser:'ben',adminPassword:'test'});
+    publicURL=await listen(app.ingress);privateURL=await listen(app.server);
+    assert.equal((await post(publicURL,token)).status,503);
+    setCollectionPaused(f.db,false);
+    assert.equal((await post(publicURL,token)).status,200);
+    assert.equal(summary(f.db).recent.starts,1,'retry is idempotent');
+  }finally{await close(app.ingress);await close(app.server);f.done();}
 });

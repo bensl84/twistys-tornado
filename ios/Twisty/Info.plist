@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleDisplayName</key>
-    <string>Twisty’s Tornado</string>
+    <string>$(TWISTY_DISPLAY_NAME)</string>
     <key>CFBundleExecutable</key>
     <string>$(EXECUTABLE_NAME)</string>
     <key>CFBundleIdentifier</key>
@@ -22,6 +22,8 @@
     <false/>
     <key>TwistyMetricsEndpoint</key>
     <string>$(TWISTY_METRICS_ENDPOINT)</string>
+    <key>TwistyMetricsPilotToken</key>
+    <string>$(TWISTY_METRICS_PILOT_TOKEN)</string>
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.games</string>
     <key>UIApplicationSceneManifest</key>

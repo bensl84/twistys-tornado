@@ -39,7 +39,7 @@ export function validateEvent(e, now = Date.now()) {
 export function openStore(path) {
   mkdirSync(dirname(path), { recursive:true });
   const db = new DatabaseSync(path);
-  db.exec(`PRAGMA journal_mode=WAL; PRAGMA secure_delete=ON;
+  db.exec(`PRAGMA journal_mode=WAL; PRAGMA secure_delete=ON; PRAGMA busy_timeout=5000;
     CREATE TABLE IF NOT EXISTS events (
       id TEXT PRIMARY KEY, visit_id TEXT NOT NULL, run_id TEXT, seq INTEGER NOT NULL,
       type TEXT NOT NULL, build TEXT NOT NULL, day TEXT NOT NULL, elapsed REAL NOT NULL,
@@ -50,6 +50,10 @@ export function openStore(path) {
     CREATE UNIQUE INDEX IF NOT EXISTS once_per_milestone ON events(run_id,type,stage,COALESCE(tier,-1))
       WHERE run_id IS NOT NULL AND type NOT IN ('checkpoint');
     CREATE UNIQUE INDEX IF NOT EXISTS once_per_visit_load ON events(visit_id) WHERE type='load';
+    CREATE TABLE IF NOT EXISTS collection_control (
+      id INTEGER PRIMARY KEY CHECK(id=1), paused INTEGER NOT NULL CHECK(paused IN (0,1))
+    );
+    INSERT OR IGNORE INTO collection_control(id,paused) VALUES(1,0);
     CREATE TABLE IF NOT EXISTS daily_rollups (
       day TEXT NOT NULL, build TEXT NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(day,build)
     );`);
@@ -142,26 +146,35 @@ function safeEqual(a,b) {
   const x=createHash('sha256').update(a).digest(),y=createHash('sha256').update(b).digest();
   return timingSafeEqual(x,y);
 }
-export function createServer({db,allowedOrigins,allowNative=false,adminUser,adminPassword,dataLabel='Local preview',now=()=>Date.now()}) {
+export function setCollectionPaused(db,paused) {
+  db.prepare('UPDATE collection_control SET paused=? WHERE id=1').run(paused?1:0);
+}
+
+export function createServer({db,allowedOrigins,allowNative=false,pilotToken,collectionEnabled=true,adminUser,adminPassword,dataLabel='Local preview',now=()=>Date.now()}) {
   if(!adminUser || !adminPassword || (!allowNative&&!allowedOrigins?.length)) throw new Error('admin credentials and allowed origins required');
   cleanup(db,now());
   const retentionTimer=setInterval(()=>cleanup(db,now()),60*60*1000);
   retentionTimer.unref();
   const page=readFileSync(join(ROOT,'dashboard.html'));
-  let blocked=false,rateStart=0,rateCount=0;
-  const server=http.createServer(async(req,res)=>{
+  const control=db.prepare('SELECT paused FROM collection_control WHERE id=1');
+  const collecting=()=>collectionEnabled&&control.get().paused===0;
+  let rateStart=0,rateCount=0;
+  const handle=publicOnly=>async(req,res)=>{
     const origin=req.headers.origin;
     const cors=(allowedOrigins||[]).includes(origin);
-    const url=new URL(req.url,'http://localhost');
     const send=(status,data,headers={})=>{res.writeHead(status,{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...headers});res.end(data);};
+    let url;
+    try{url=new URL(req.url,'http://localhost');}catch{return send(400,'bad request');}
+    if(publicOnly&&url.pathname!=='/v1/events'&&url.pathname!=='/health')return send(404,'not found');
     if(url.pathname==='/v1/events') {
       const native=allowNative&&origin===undefined&&req.headers['x-twisty-client']==='ios'&&req.method==='POST';
       if(!cors&&!native)return send(403,'origin denied');
+      if(native&&pilotToken&&!safeEqual(String(req.headers['x-twisty-pilot']||''),pilotToken))return send(403,'pilot access denied');
       const headers=cors?{'Access-Control-Allow-Origin':origin,'Vary':'Origin','Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type'}:{};
       if(native&&!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))return send(415,'content type denied');
       if(req.method==='OPTIONS')return send(204,'',headers);
       if(req.method!=='POST')return send(405,'method denied',headers);
-      if(blocked)return send(503,'collection paused',headers);
+      if(!collecting())return send(503,'collection paused',headers);
       if(now()-rateStart>60000){rateStart=now();rateCount=0;}
       if(++rateCount>600)return send(429,'rate limit',headers);
       if(Number(req.headers['content-length'])>32768)return send(413,'too large',headers);
@@ -170,35 +183,56 @@ export function createServer({db,allowedOrigins,allowNative=false,adminUser,admi
       catch{return send(400,'bad request',headers);}
       try {
         const value=JSON.parse(body);
+        if(!collecting())return send(503,'collection paused',headers);
         const ids=ingest(db,value.events,now());
         send(200,JSON.stringify({acked:ids}),{'Content-Type':'application/json',...headers});
       } catch {send(400,'invalid batch',headers);}
       return;
     }
-    if(url.pathname==='/health')return send(200,'ok');
+    if(url.pathname==='/health')return req.method==='GET'?send(200,'ok'):send(405,'method denied');
     const auth=req.headers.authorization||'';
     let supplied='';
     if(auth.startsWith('Basic '))try{supplied=Buffer.from(auth.slice(6),'base64').toString('utf8');}catch{}
     if(!safeEqual(supplied,adminUser+':'+adminPassword))return send(401,'private',{'WWW-Authenticate':'Basic realm="Twisty metrics"'});
     if(url.pathname==='/api/summary'&&req.method==='GET')return send(200,JSON.stringify({...summary(db,now()),dataLabel}),{'Content-Type':'application/json'});
     if(url.pathname==='/api/collection'&&req.method==='POST'){
-      blocked=true;
+      if(req.headers['x-twisty-admin']!=='pause')return send(403,'admin action denied');
+      setCollectionPaused(db,true);
       return send(200,JSON.stringify({collecting:false}),{'Content-Type':'application/json'});
     }
     if(url.pathname==='/'&&req.method==='GET')return send(200,page,{'Content-Type':'text/html; charset=utf-8'});
     send(404,'not found');
-  });
+  };
+  const server=http.createServer(handle(false));
+  // A tunnel or TLS reverse proxy must target this listener. Dashboard routes
+  // are unavailable here even if an administrator's credentials are supplied.
+  const ingress=http.createServer(handle(true));
+  for(const listener of [server,ingress]) {
+    listener.requestTimeout=15000;
+    listener.headersTimeout=10000;
+  }
   server.on('close',()=>clearInterval(retentionTimer));
-  return {server,disableCollection:()=>{blocked=true;},get collecting(){return !blocked;}};
+  return {server,ingress,disableCollection:()=>setCollectionPaused(db,true),get collecting(){return collecting();}};
 }
 
 if(process.argv[1] && fileURLToPath(import.meta.url)===process.argv[1]) {
   const local=process.env.METRICS_LOCAL_ONLY==='1';
   const pilot=process.env.METRICS_NATIVE_PILOT==='1';
   if(local===pilot)throw new Error('Select exactly one collector mode: METRICS_LOCAL_ONLY=1 or METRICS_NATIVE_PILOT=1');
-  if(pilot&&(!process.env.METRICS_DB_PATH||!process.env.METRICS_ADMIN_PASSWORD||process.env.METRICS_ADMIN_PASSWORD.length<24))throw new Error('Native pilot needs a persistent database path and strong admin password');
+  if(pilot&&(!process.env.METRICS_DB_PATH||!process.env.METRICS_ADMIN_PASSWORD||process.env.METRICS_ADMIN_PASSWORD.length<24||
+      !/^[A-Za-z0-9_-]{43,128}$/.test(process.env.METRICS_PILOT_TOKEN||'')))
+    throw new Error('Native pilot needs a persistent database path, strong admin password and random pilot access key');
   const path=process.env.METRICS_DB_PATH||join(ROOT,'local-metrics.sqlite');
   const db=openStore(path);
-  const {server}=createServer({db,allowedOrigins:local?['http://127.0.0.1:8000','http://localhost:8000']:[],allowNative:pilot,adminUser:process.env.METRICS_ADMIN_USER,adminPassword:process.env.METRICS_ADMIN_PASSWORD,dataLabel:process.env.METRICS_DATA_LABEL||(pilot?'Native pilot':'Local preview')});
-  server.listen(8787,'127.0.0.1',()=>console.log('Private metrics service listening on loopback: http://127.0.0.1:8787/'));
+  const {server,ingress}=createServer({db,allowedOrigins:local?['http://127.0.0.1:8000','http://localhost:8000']:[],allowNative:pilot,pilotToken:process.env.METRICS_PILOT_TOKEN,collectionEnabled:local||process.env.METRICS_COLLECTION_ENABLED==='1',adminUser:process.env.METRICS_ADMIN_USER,adminPassword:process.env.METRICS_ADMIN_PASSWORD,dataLabel:process.env.METRICS_DATA_LABEL||(pilot?'Native pilot':'Local preview')});
+  // Container opt-in binds on its isolated network; publish the admin port
+  // to host loopback only. Native hosting defaults to two loopback listeners.
+  const host=process.env.METRICS_CONTAINER==='1'?'0.0.0.0':'127.0.0.1';
+  server.listen(8787,host,()=>console.log('Private dashboard listening on port 8787'));
+  if(pilot)ingress.listen(8788,host,()=>console.log('Pilot ingress listening on port 8788'));
+  const shutdown=async()=>{
+    await Promise.all([server,ingress].filter(listener=>listener.listening).map(listener=>new Promise(resolve=>listener.close(resolve))));
+    db.close();
+  };
+  process.once('SIGTERM',shutdown);process.once('SIGINT',shutdown);
 }

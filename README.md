@@ -79,7 +79,7 @@ Every trip through the black hole lands in a town with one new kind of thing mix
 - `package.json` / `package-lock.json` — pins Playwright 1.56.1 for the browser tests and `sim.mjs`.
 - `.github/workflows/ci.yml` — on every pull request and push to `main`: build check, unit tests, truth audit, context-loss browser test and the logic gates.
 - `sim.mjs` — Playwright runner for deterministic offline simulation and acceptance gates.
-- `sw.js` — cache-first service worker. This branch's cache build is `2026-12-19-twisty-v28-analytics`.
+- `sw.js` — cache-first service worker. This branch's cache build is `2026-12-19-twisty-v29-hosting`.
 - `manifest.webmanifest` and `icon-*.png` — install metadata and icons, linked from the page head.
 - `docs/screenshot.png` — v9 smoothing reference screenshot, with a fixed close-view camera; unchanged geometry in v10, before the timer HUD.
 - `docs/audit.md` — the last full repository and product audit (v10 baseline).
@@ -94,7 +94,7 @@ Every trip through the black hole lands in a town with one new kind of thing mix
 - `scripts/graphics-gate.mjs` and `docs/graphics-exit-gate.md` — repeatable browser graphics checks and the acceptance contract.
 - `scripts/truth_audit.rb` — documentation classification and local-link check, copied from truth-audit skill version 2.0.0.
 - `metrics-client.js` and `metrics-config.js` — optional first-party web play milestones. The published-site endpoint is empty, so this branch does not send public play data.
-- `metrics/` — SQL collector, private dashboard, synthetic demo generator and integration checks. The collector binds only to loopback and supports an optional native pilot behind a first-party HTTPS reverse proxy.
+- `metrics/` — SQL collector, private dashboard, synthetic demo generator and integration checks. The collector has separate private admin and native pilot intake listeners, with a portable HTTPS hosting setup in metrics/hosting.
 
 ## Gameplay metrics backlog and local preview
 
@@ -201,22 +201,13 @@ The iOS CI workflow runs the app’s startup, pause and persistence smoke test o
 
 ## Native analytics pilot (next update)
 
-The backlog branch includes the iOS-to-collector transport, local queue, privacy control and dashboard. The default build has an empty `TWISTY_METRICS_ENDPOINT` setting. The app still plays entirely offline; it never contacts the collector without both a configured HTTPS endpoint and an enabled participation setting.
+This backlog branch includes iOS play milestones, a local offline queue, a native participation control, and a private dashboard. The normal build has empty endpoint and pilot key settings. The adult pilot requires both settings and explicit opt-in.
 
-To evaluate a pilot in a controlled environment, run Node 22 or later with:
+See the [hosting and pilot runbook](#twisty-analytics-hosting) for a portable HTTPS deployment, local pilot, restricted intake, and operational checks. The [next-update privacy disclosure worksheet](#next-update-privacy-disclosure-worksheet) records the proposed App Store answers and release conditions. Those artifacts are for the analytics backlog, independently of the submitted 1.1 build.
 
-- `METRICS_NATIVE_PILOT=1`
-- `METRICS_DB_PATH` set to a persistent, access-restricted SQLite path
-- `METRICS_ADMIN_USER` and a generated `METRICS_ADMIN_PASSWORD` of at least 24 characters kept outside the repository
-- `node metrics/server.mjs`
+The dashboard filters by build and date, labels native builds with `-ios`, and shows average and total observed active playtime, stage reach, completed runs, replays, and individual challenge completions. A missing final checkpoint may underestimate a run's duration. Time excludes paused play, background time and the space map. Counts are participating runs and measured challenges; they cannot provide unique players or longitudinal retention.
 
-The service listens on `127.0.0.1:8787`. Configure a trusted HTTPS reverse proxy for the first-party `/v1/events` route. Protect the dashboard and its API behind private access and the application's admin credentials; do not expose the raw HTTP listener. Avoid request-body and client-address logging and limit public intake at the proxy. The native app uses an ephemeral URL session, sends only to the configured HTTPS endpoint, declines redirects, and never transmits the collection book or a persistent player/device identifier. Public ingestion is rate limited and schema validated, but a client can submit fabricated events, so treat aggregate counts as approximate.
-
-For a configured test build, supply `TWISTY_METRICS_ENDPOINT=https://<first-party-host>/v1/events` as an Xcode build setting. The Privacy screen exposes a participation confirmation in that build. It is an initial adult-facing control, and the appropriate parent participation/consent approach, privacy policy, App Store privacy disclosures, hosting and physical-device HTTPS delivery must be reviewed and verified before enabling it for real players. Increment the notice version if participation terms change.
-
-The dashboard filters by build and date, labels native builds with `-ios`, and shows average and total observed active playtime, stage reach, completed runs, replays, and individual challenge completions. A missing final checkpoint may underestimate a run's duration. Time excludes paused play, background time and the space map. Counts are participating runs and measured challenges; they cannot provide unique players or true longitudinal retention.
-
-Verification: `npm test`, `node --test metrics/native-browser.test.mjs metrics/browser.test.mjs`, and `node --test scripts/ios-game.test.mjs`. The packaged-browser test uses a mocked native bridge connected to a real local collector, while the simulator workflow verifies the default offline native build.
+Verification: `npm test`, `node --test --test-concurrency=1 metrics/native-browser.test.mjs metrics/browser.test.mjs`, and `node --test scripts/ios-game.test.mjs`. The packaged-browser test uses a mocked native bridge connected to a real local collector. The simulator workflow verifies the default offline native build.
 
 ## iPhone and iPad support
 
@@ -226,8 +217,153 @@ To report a problem, use the [Twisty’s Tornado support tracker](https://github
 
 ## Privacy policy for the iOS app
 
-Twisty’s Tornado works offline and has no accounts or ads. The analytics backlog build has optional first-party play metrics. Sharing is disabled in an ordinary build. In a configured pilot, participation is off until explicitly enabled through the native Privacy screen.
+Twisty’s Tornado is developed by Ben Leonard. The game works offline, has no accounts or advertising, and does not require an internet connection. Sound choices, timers, best times, unlocked worlds, and the collection book are stored on your device. Deleting the app removes its local app data.
 
-The app stores your sound setting, timer choice, best times, unlocked worlds and collection progress on your device. Delete the app to remove its saved data from the device. The collection book and best times are stored on device. Optional metrics record short-lived run and visit IDs, build version, milestones and observed playtime. Raw analytics events are retained for up to 14 days, daily aggregates for up to 90 days, and queued events for up to seven days. Turning sharing off clears pending device events and stops new collection. The pilot privacy notice and App Store privacy disclosures must be reviewed before enabling live collection.
+### Optional play metrics
 
-For privacy questions about the app, use the support link above.
+This section is the proposed policy for a future analytics-enabled update. The current public release sends no gameplay metrics. A private adult test build can optionally share gameplay statistics with the developer.
+
+When enabled, play metrics include the game build, day, observed active playtime, levels and growth tiers reached, first pickup, challenge completions, run completion, and replays. Random event, visit and run identifiers prevent duplicate counts and connect events within a play session. A new visit receives a new random visit ID; old queued events keep their temporary IDs until delivery or expiration. A limited, shared pilot access key restricts test traffic. The app does not request a name, contact details, advertising or permanent device identifiers, precise location, photos, microphone input, or contacts. It does not transmit the collection book or best-time records.
+
+The developer uses metrics solely to improve how the game plays and identify levels where players stop. Metrics are not sold, used for targeted advertising, or combined with other information to identify or profile a player. The network host necessarily handles connection information, including an IP address, in order to deliver a request securely. The configured collector is designed not to record connection addresses or request headers in its analytics database.
+
+Data is transmitted over HTTPS to a first-party collector managed by the developer. The hosting provider processes traffic and stores data as needed to operate the service. The provider and its retention practices will be identified before metrics become publicly available.
+
+Pending events expire after seven days. The collector removes raw event and session records on a 14-day retention schedule, and keeps daily aggregate totals for 90 days. Aggregates omit the individual event and session identifiers. Access to the dashboard is restricted to the developer. Turning sharing off in Privacy removes unsent events and stops new collection. Previously received data ages out on the schedule above. Because we avoid persistent identifiers, we cannot reliably associate individual submitted records with a person or device.
+
+### Children and privacy choices
+
+The game is available to play without sharing metrics. The private pilot is for adult testing only. Public analytics involving children will remain disabled until the appropriate consent or other privacy basis, parent notice, provider controls and privacy disclosures have been reviewed.
+
+For general privacy questions, use the [Twisty’s Tornado GitHub support tracker](https://github.com/bensl84/twistys-tornado/issues). It is public. Do not post a child’s name, contact details, account information, or any other private information. A private support route will be provided before public analytics is enabled for requests that require confidential handling.
+
+## Twisty analytics hosting
+
+The native analytics collector is for a private adult pilot. It has two separate listeners and stores events in SQLite:
+
+| Listener | Exposure |
+| --- | --- |
+| 8787 | Private dashboard and admin API, authenticated |
+| 8788 | Only health and token-restricted event intake; safe to place behind TLS |
+
+The standard app bundle has no intake URL or pilot key and remains offline. The pilot uses a distinct bundle identifier so installation on the iPhone preserves the App Store copy. Only an explicitly configured private test build can enable sharing. The access key is a shared test admission key and may be extractable from a test app. Do not use it as user authentication or publish it in a public build.
+
+### Prepare the private deployment
+
+Use a personal host with persistent storage. Do not reuse any BlueHat account, host, credentials, or project. No paid infrastructure is provisioned by this branch. The included Compose setup runs Node 22 and Caddy on a host with Docker Compose, a public DNS name pointing to that host, and ports 80/443 available for certificates. Caddy directs only the intake and health endpoints to port 8788. The admin port is bound to loopback. The collector stores no client addresses, user-agent strings, request headers or bodies beyond the validated event schema. The Caddy access log is disabled, runtime logs discarded, and forwarding address headers removed.
+
+Create a private `.env` in this directory from `.env.example` and fill in the host, admin password, and random key. Use a password manager or local secure generator and at least 32 random bytes for both secrets:
+
+```sh
+openssl rand -hex 32
+```
+
+Set restrictive permissions on the file. Collection starts disabled until `METRICS_COLLECTION_ENABLED=1` is deliberately supplied. Do not commit the private file.
+
+```sh
+docker compose config --quiet
+docker compose up -d --build
+docker compose ps
+```
+
+A trusted certificate must be verified before the iPhone build is configured. Confirm the public health endpoint responds and public `/`, `/api/summary` and `/api/collection` return 404. A tokenless event request must return 403. Use the private dashboard over an SSH tunnel to the host’s loopback port, with its separate admin username/password. Never publish port 8787 on a public interface.
+
+```sh
+ssh -N -L 8787:127.0.0.1:8787 your-personal-host
+```
+
+Open http://127.0.0.1:8787 in a private browser. The password is kept outside the app. SQLite data resides on a named persistent volume, independent of the game repository and App Store release. Any storage backup must be encrypted and honor the data retention periods, including removal of old copies; do not configure indefinite raw-data backups.
+
+### Local Mac or named tunnel
+
+A personal host may instead run `node metrics/server.mjs` directly with the following environment variables set from a private file or secret manager:
+
+- `METRICS_NATIVE_PILOT=1`
+- `METRICS_DB_PATH` (private, persistent path)
+- `METRICS_ADMIN_USER`, `METRICS_ADMIN_PASSWORD` (at least 24 characters)
+- `METRICS_PILOT_TOKEN` (43–128 URL-safe ASCII characters)
+- `METRICS_COLLECTION_ENABLED=1` (adult pilot only)
+- `METRICS_DATA_LABEL=Private adult pilot`
+
+Both listeners bind to loopback by default. Point a personal HTTPS tunnel only to port 8788. A Cloudflare Quick Tunnel can be used for a bounded developer test with the random test key; it is temporary, publicly reachable, and cannot be used for real player traffic. A stable personal tunnel or the Compose deployment requires a verified personal owner and approved provider. Never use a BlueHat tunnel.
+
+For any chosen provider, confirm its account ownership, HTTPS endpoint, traffic/logging policy, disk persistence, deletion and backup settings, and free allocation or authorized budget before public use.
+
+### iPhone test
+
+Use a separate native debug build installed only on the developer’s personal iPhone. Supply the HTTPS event URL and private pilot key via an ignored local xcconfig or build environment:
+
+```text
+PRODUCT_BUNDLE_IDENTIFIER = com.benleonard.twistystornado.analytics-pilot
+TWISTY_DISPLAY_NAME = Twisty Pilot
+TWISTY_METRICS_ENDPOINT = https:/$()/your-private-host.example/v1/events
+TWISTY_METRICS_PILOT_TOKEN = <random pilot key>
+```
+
+The empty expansion avoids xcconfig treating `//` as a comment. The package script rejects a configured pilot unless the Debug configuration, dedicated pilot bundle identifier, and both private settings are present. The native Release configuration also refuses pilot keys. No key or actual host belongs in source, GitHub Actions logs, an archive intended for the store, or the 1.1 submission. Keep the configured debug build separate from the submission worktree.
+
+Verify the dashboard starts empty or clearly marked as synthetic. Start the test build with sharing off and verify no events arrive. Opt in in Privacy, play a short run, reach a later stage, and check the displayed playtime/levels. Disable internet briefly, play to a checkpoint, reconnect, and verify queued events arrive once. Opt out, verify no new events, and verify the pending queue is cleared. Test app restart and ensure the app still works offline.
+
+The device does not contain admin credentials. Changing the endpoint or pilot key clears the previous device consent and pending data. This is a private test of a future feature, independent from the public release.
+
+### Pause / restart
+
+Pause the service using the authenticated private admin API (POST `/api/collection` with `X-Twisty-Admin: pause`) or use the control CLI:
+
+```sh
+docker compose exec collector node metrics/manage.mjs status
+docker compose exec collector node metrics/manage.mjs pause
+docker compose exec collector node metrics/manage.mjs resume
+```
+
+The database pause survives restart. A resume has no effect while `METRICS_COLLECTION_ENABLED=0`. Stop the named tunnel or the edge service to remove external access. Rotate the pilot key and retire test builds after the pilot. Raw events and daily totals are removed by the 14-day/90-day retention schedule, enforced at startup and hourly. At shutdown, the local pilot can be stopped without touching the game or the App Store.
+
+References: [Caddy HTTPS](https://caddyserver.com/docs/automatic-https), [Docker Compose secrets](https://docs.docker.com/compose/how-tos/use-secrets/), [Cloudflare Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/).
+
+## Next-update privacy disclosure worksheet
+
+Draft for the analytics backlog. The published privacy policy and App Store Connect record for 1.1 remain unchanged.
+
+### App Store Connect privacy answers
+
+For a later release that enables the gameplay metrics described here, after confirming the deployed host and data practices:
+
+| Question | Proposed answer |
+| --- | --- |
+| Does this app collect data? | Yes, for optional participating runs |
+| Usage Data → Product Interaction | Collected for Analytics; not tracked; proposed not linked to the user's identity |
+| User Content → Gameplay Content | Collected for Analytics; not tracked; proposed not linked to the user's identity |
+| Tracking | No |
+| Third-party advertising, marketing or personalization | None |
+| Accounts, advertising/device IDs, precise location, contact information | None collected by the game |
+| Privacy policy URL | Existing README policy anchor on main when the next release policy is published |
+| Privacy choices | Native Privacy setting to opt out, plus the published policy |
+| Support | Existing GitHub support tracker; avoid private information in public issues |
+
+The manifest discloses Product Interaction and Gameplay Content for Analytics with linkage/tracking flags false. Temporary event/visit/run IDs prevent duplicate counts and group events within a session, then expire. The shared adult pilot key authenticates the test build, not an individual. Confirm the hosting provider does not persist or join network identifiers with game events. If it does, revisit the categories and linkage answers. Data is collected even if the feature is optional; do not hide disclosures based on opt-in. Apple-defined optional disclosure may apply in some circumstances, but this draft chooses to disclose.
+
+[Apple App Privacy details](https://developer.apple.com/app-store/app-privacy-details/) and [privacy manifest data types](https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacycollecteddatatypes/nsprivacycollecteddatatype).
+
+### Parent and child privacy
+
+The recorded 1.0 category was Games/Casual with a 9+ age rating. This is a family-accessible game. The private test build is limited to adult testers; its consent button is not verifiable parental consent.
+
+Before any public analytics collection involving children, determine and document which privacy laws and collection basis apply. The FTC describes a limited internal-operations exception for analytics and persistent identifiers under COPPA. It does not authorize arbitrary tracking, profiling, or collection of other personal information. The developer must confirm the service provider practices, purpose limitation, legally sufficient notice and contact information, and consent requirements under applicable law. Keep the public build disabled until this is resolved. The current event schema has no stable device or account identifier, and no advertising SDK.
+
+Use the existing GitHub support tracker for general questions with explicit instructions against posting private details. Establish a confidential route and any legally required operator contact details before enabling public collection. Verify deletion, opt-out and retention practices against the actual deployed host. The app can stop new collection and delete unsent events; previously submitted ephemeral records cannot be reliably attributed to an individual without additional information.
+
+References: [FTC COPPA FAQ, internal operations](https://www.ftc.gov/business-guidance/resources/complying-coppa-frequently-asked-questions), [Apple App Review privacy guidelines](https://developer.apple.com/app-store/review/guidelines/).
+
+### Future App Review notes (draft)
+
+Twisty’s Tornado works offline without accounts or ads. Optional first-party gameplay metrics are used to understand active playtime, progression, challenge completion and replay. The game is fully functional without sharing. Please see Privacy on the start screen for the participation notice and opt-out. There is no advertising identifier, cross-app tracking, name or account collection. The server retains raw milestones on a 14-day schedule and non-identifying daily totals for 90 days. A private collector is selected by the native bundle configuration and network requests use HTTPS.
+
+Update these notes to reflect the final approved host, privacy basis, user-facing opt-in flow, contact route and physical-device validation. Do not submit this draft or change the 1.1 record.
+
+### Release gate
+
+- Adult pilot ingestion succeeds on a personal iPhone, including outage, restart and opt-out.
+- Verify the production host owner, contractual terms, TLS, no retained client IP/request logs, storage/backup deletion and no unapproved costs.
+- Finalize policy, legally sufficient collection basis/parent notice and confidential privacy contact. Reflect actual data flows in privacy labels and manifest.
+- Remove the private pilot admission secret from public archives and implement the approved production enrollment/ingress configuration.
+- Publish policy and update App Store Connect only as part of the next authorized release. The analytics PR remains draft until then.

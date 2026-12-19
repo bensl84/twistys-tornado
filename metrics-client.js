@@ -1,7 +1,7 @@
 // First-party milestone delivery. No SDK, permanent player ID, or gameplay dependency.
 (() => {
   'use strict';
-  const cfg=window.TWISTY_METRICS_CONFIG||{noticeVersion:'pilot-1'};
+  const cfg=window.TWISTY_METRICS_CONFIG||{noticeVersion:'pilot-2'};
   // This build is a loopback preview. A public pilot needs a reviewed parent flow.
   const native=window.twistyHost?.metricsAvailable===true;
   const enabledHost=/^http:\/\/127\.0\.0\.1:8787\/v1\/events$/.test(cfg.endpoint||'') && ['127.0.0.1','localhost'].includes(location.hostname);

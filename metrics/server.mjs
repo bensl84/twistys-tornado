@@ -8,7 +8,9 @@ import { DatabaseSync } from 'node:sqlite';
 // Stable collection-book quest IDs. Never accept arbitrary event labels.
 const CHALLENGES = ['leaf','chair','car','chick','cow','giraffe','dinoegg','raptor','trex','gumdrop','cupcake','gingerhouse','snowball','snowman','icecastle','helmet','catapult','dragon','penguin','lollipop','bronto','rock_s','g_reddwarf','u_spiral'];
 const CHALLENGE_TYPES = CHALLENGES.map(id=>'challenge_'+id);
-const TYPES = new Set(['load','run_start','replay_start','first_absorb','stage','tier','goal','results','replay_click','checkpoint',...CHALLENGE_TYPES]);
+const COMBOS = ['combo_5','combo_10','combo_25'];
+const RUSH = ['rush_start','rush_complete','rush_replay'];
+const TYPES = new Set(['load','run_start','replay_start','first_absorb','stage','tier','goal','results','replay_click','checkpoint',...CHALLENGE_TYPES,...COMBOS,...RUSH]);
 const STAGES = new Set(['town','solar','galaxy','universe']);
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const BUILD = /^[a-z0-9][a-z0-9-]{3,79}$/;
@@ -60,7 +62,7 @@ export function openStore(path) {
   return db;
 }
 
-const fields = ['load','run_start','first_absorb','stage_town','stage_solar','stage_galaxy','stage_universe','goal_town','goal_solar','goal_galaxy','goal_universe','results','replay_click','replay_start','last_town','last_solar','last_galaxy','last_universe','play_seconds','timed_runs',...CHALLENGE_TYPES];
+const fields = ['load','run_start','first_absorb','stage_town','stage_solar','stage_galaxy','stage_universe','goal_town','goal_solar','goal_galaxy','goal_universe','results','replay_click','replay_start','last_town','last_solar','last_galaxy','last_universe','play_seconds','timed_runs','rush_seconds','rush_timed','rush_first',...CHALLENGE_TYPES,...COMBOS,...RUSH,...COMBOS.map(c=>'rush_'+c)];
 function emptyDay(day,build) { return Object.assign({day,build},Object.fromEntries(fields.map(k=>[k,0]))); }
 function aggregate(events) {
   const days=new Map(),runs=new Map(),loads=new Set();
@@ -69,22 +71,39 @@ function aggregate(events) {
     const visit=e.visit_id??e.visitId,run=e.run_id??e.runId;
     if(e.type==='load'&&!e.partial){dayRow(e.day,e.build).load++;loads.add(visit);}
     if(!run)continue;
-    if(!runs.has(run))runs.set(run,{id:run,build:e.build,day:e.day,visit,started:false,first:false,stage:'town',stages:new Set(),goals:new Set(),challenges:new Set(),results:false,replayClick:false,replayStart:false,seconds:0});
+    if(!runs.has(run))runs.set(run,{id:run,build:e.build,day:e.day,visit,started:false,first:false,stage:'town',stages:new Set(),goals:new Set(),milestones:new Set(),results:false,replayClick:false,replayStart:false,seconds:0});
     const r=runs.get(run);
     if(e.type==='run_start'){r.started=true;r.day=e.day;r.build=e.build;r.visit=visit;}
     if(e.type==='first_absorb')r.first=true;
     if(e.type==='stage'){r.stage=e.stage;r.stages.add(e.stage);}
     if(e.type==='goal')r.goals.add(e.stage);
-    if(CHALLENGE_TYPES.includes(e.type))r.challenges.add(e.type);
+    if(CHALLENGE_TYPES.includes(e.type)||COMBOS.includes(e.type)||RUSH.includes(e.type))r.milestones.add(e.type);
     if(e.type==='results')r.results=true;
     if(e.type==='replay_click')r.replayClick=true;
     if(e.type==='replay_start')r.replayStart=true;
     if(e.elapsed>r.seconds)r.seconds=e.elapsed;
   }
-  const recent=[...runs.values()].filter(r=>r.started);
+  // Keep timed rounds out of the main game's progression denominators.
+  const recent=[];
+  for(const r of runs.values()){
+    if(!r.started)continue;
+    const d=dayRow(r.day,r.build),rush=r.milestones.has('rush_start');
+    for(const type of r.milestones){
+      if(COMBOS.includes(type))d[(rush?'rush_':'')+type]++;
+      if(CHALLENGE_TYPES.includes(type))d[type]++;
+    }
+    if(!rush){recent.push(r);continue;}
+    d.rush_start++;
+    if(r.first)d.rush_first++;
+    if(r.seconds>0){d.rush_seconds+=r.seconds;d.rush_timed++;}
+    if(r.milestones.has('rush_complete')){
+      d.rush_complete++;
+      if(r.milestones.has('rush_replay'))d.rush_replay++;
+    }
+  }
   for(const r of recent){const d=dayRow(r.day,r.build);d.run_start++;if(r.first)d.first_absorb++;for(const stage of r.stages)d['stage_'+stage]++;for(const stage of r.goals)d['goal_'+stage]++;if(r.results)d.results++;if(r.replayClick)d.replay_click++;if(r.replayStart)d.replay_start++;if(!r.goals.has('universe'))d['last_'+r.stage]++;
     if(r.seconds>0){d.play_seconds+=r.seconds;d.timed_runs++;}
-    for(const challenge of r.challenges)d[challenge]++;}
+  }
   return {daily:[...days.values()],recent,eligibleLoads:loads.size};
 }
 

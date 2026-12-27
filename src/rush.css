@@ -1,0 +1,35 @@
+#start-tools { display:flex; align-items:stretch; justify-content:center; gap:8px; max-width:100%; }
+#timer-pick #rush-pick { color:#ffe098; background:#442445; border-color:#ffbe6a; }
+#timer-pick #rush-pick[aria-pressed=true] { background:#ffd26d; color:#351c35; }
+#start.rushing .start-instruction { color:#ffdf92; }
+#rush-hud b { display:block; color:#ffda84; font-size:20px; line-height:1.25; }
+#rush-mission { color:#d1f8dc; }
+#run-hud.rushing > :is(#hud-stage,#hud-mass,#hud-quest), #run-hud.rushing > div:has(#hud-total),
+#run-hud.rushing #hud-time { display:none; }
+#chain { font-size:15px; color:#ffe296; font-weight:800; }
+#chain i { display:block; height:4px; background:linear-gradient(90deg,#ff994e,#ffe880); transform-origin:left; border-radius:4px; }
+#rush-results { color:#fff6df; background:radial-gradient(ellipse at 100% 0,#553057,transparent 70%),#102635; padding:clamp(14px,4vmin,30px); width:min(360px,80vw); border:1px solid #ffd48675; border-radius:26px; text-align:center; box-shadow:0 20px 80px #0007; }
+#rush-results::backdrop { background:#06131caa; }
+#rush-results h2 { margin:8px 0; font-size:clamp(22px,5vmin,32px); }
+.rush-kicker { font-size:13px; letter-spacing:2px; color:#ffc96e; font-weight:800; }
+#rush-final { display:block; font-size:clamp(38px,9vmin,64px); color:#ffda84; font-variant-numeric:tabular-nums; }
+#rush-record { font-weight:700; color:#beefcf; margin:4px 0; }
+#rush-stats { font-size:15px; }
+#rush-results .primary-action { background:#ffda84; }
+@media(max-width:540px) {
+  #start-tools .book-link { padding-inline:8px; font-size:14px; }
+  #start-tools .book-caption { font-size:11px; }
+  #timer-pick { gap:5px; }
+  #timer-pick button { padding-inline:8px; font-size:14px; gap:2px; }
+  #timer-pick .clock { display:none; }
+  #run-hud { font-size:11px; padding:8px 10px; }
+}
+@media(max-height:380px) {
+  #rush-stats { margin:7px 0; }
+  #start-tools .book-link { font-size:13px; }
+}
+#rush-earned { color:#ffe39b; font-size:14px; margin:5px 0 14px; }
+@media (max-height:350px) {
+  #rush-results { padding-block:8px; }
+  #rush-results h2, #rush-earned { margin-block:3px; }
+}

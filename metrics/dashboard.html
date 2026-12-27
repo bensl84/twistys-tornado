@@ -5,10 +5,11 @@
 </style></head><body>
 <h1>Twisty's Tornado</h1><p>Private gameplay metrics · <strong id="dataset">Local preview</strong></p><p id="notice"></p><p id="status">Loading…</p>
 <div class="filters"><label>Build <select id="build"><option value="">All builds</option></select></label><label>From <input id="from" type="date"></label><label>Through <input id="through" type="date"></label><button id="refresh">Refresh</button></div>
-<div class="cards" id="cards"></div>
-<h2>Last observed stage</h2><div class="cards" id="last"></div><p>These runs have no observed final goal. Closing the game, going offline, and choosing to stop can look the same here.</p>
-<h2>Challenge completions</h2><div class="cards" id="challenges"></div><h2>Daily milestones</h2><div class="scroller"><table><thead><tr><th>Run start day</th><th>Build</th><th>Eligible loads</th><th>Starts</th><th>Observed playtime</th><th>First absorption</th><th>Town goal</th><th>Final goal</th><th>Results</th><th>Actual replays</th></tr></thead><tbody id="days"></tbody></table></div>
-<p>Counts reflect participating sessions. One device can host more than one player. Offline records can arrive up to seven days late; recent days are provisional. “Last observed” does not identify why a player stopped.</p>
+<h2>Main game</h2><div class="cards" id="cards"></div><div class="cards" id="combos"></div>
+<h2>Rush</h2><div class="cards" id="rush"></div><p>Each combo threshold counts once per run. Replay counts selections after a completed round.</p>
+<h2>Main game · last observed stage</h2><div class="cards" id="last"></div><p>These runs have no observed final goal. Closing the game, going offline, and choosing to stop can look the same here.</p>
+<h2>Challenge completions</h2><div class="cards" id="challenges"></div><h2>Main game · daily milestones</h2><div class="scroller"><table><thead><tr><th>Run start day</th><th>Build</th><th>Eligible loads</th><th>Starts</th><th>Observed playtime</th><th>First absorption</th><th>Town goal</th><th>Final goal</th><th>Results</th><th>Actual replays</th></tr></thead><tbody id="days"></tbody></table></div>
+<p>Counts reflect participating sessions. One device can host more than one player. Offline records can arrive up to seven days late. Recent days are provisional. “Last observed” does not identify why a player stopped.</p>
 <script>
 let data;
 const $=id=>document.getElementById(id);
@@ -21,8 +22,17 @@ function draw(){
   const challengeIds=['leaf','chair','car','chick','cow','giraffe','dinoegg','raptor','trex','gumdrop','cupcake','gingerhouse','snowball','snowman','icecastle','helmet','catapult','dragon','penguin','lollipop','bronto','rock_s','g_reddwarf','u_spiral'];
   const challengeLabels=['Leaves','Chairs','Car','Chicks','Cows','Giraffe','Dino eggs','Raptors','T. rex','Gumdrops','Cupcakes','Gingerbread house','Snowballs','Snowmen','Ice castle','Helmets','Catapults','Dragon','Penguin','Lollipops','Brontosaurus','Small asteroids','Red dwarfs','Spiral galaxy'];
   const duration=seconds=>seconds==null?'—':Math.floor(Math.round(seconds)/60)+'m '+Math.round(seconds)%60+'s';
-  const sums=Object.fromEntries(['play_seconds','timed_runs',...challengeIds.map(id=>'challenge_'+id),'load','run_start','first_absorb','stage_solar','stage_galaxy','stage_universe','goal_town','goal_universe','results','replay_click','replay_start','last_town','last_solar','last_galaxy','last_universe'].map(k=>[k,rows.reduce((n,r)=>n+(r[k]||0),0)]));
+  const thresholds=[5,10,25];
+  const sums=Object.fromEntries(['rush_start','rush_complete','rush_replay','rush_first','rush_seconds','rush_timed',...thresholds.flatMap(n=>['combo_'+n,'rush_combo_'+n]),'play_seconds','timed_runs',...challengeIds.map(id=>'challenge_'+id),'load','run_start','first_absorb','stage_solar','stage_galaxy','stage_universe','goal_town','goal_universe','results','replay_click','replay_start','last_town','last_solar','last_galaxy','last_universe'].map(k=>[k,rows.reduce((n,r)=>n+(r[k]||0),0)]));
   const pct=(n,d)=>d?`${n} / ${d} (${Math.round(n/d*100)}%)`:`${n} / 0 (—)`;
+  const combos=(prefix,starts)=>thresholds.map(n=>card(n+'+ combo · of starts',pct(sums[prefix+'combo_'+n],starts)));
+  $('combos').replaceChildren(...combos('',sums.run_start));
+  $('rush').replaceChildren(card('Rounds started',sums.rush_start),
+    card('Completed · of starts',pct(sums.rush_complete,sums.rush_start)),
+    card('Replay selected · of completions',pct(sums.rush_replay,sums.rush_complete)),
+    ...combos('rush_',sums.rush_start),
+    card('First pickup · of starts',pct(sums.rush_first,sums.rush_start)),
+    card('Average observed round',duration(sums.rush_timed?sums.rush_seconds/sums.rush_timed:null)));
   const cards=$('cards');cards.replaceChildren(...[['Eligible loads',sums.load],['Started runs',sums.run_start],['Average observed playtime',duration(sums.timed_runs?sums.play_seconds/sums.timed_runs:null)],['Total observed playtime',duration(sums.play_seconds)],['First absorption · of starts',pct(sums.first_absorb,sums.run_start)],['Town goal · of starts',pct(sums.goal_town,sums.run_start)],['Reached solar · of starts',pct(sums.stage_solar,sums.run_start)],['Reached galaxy · of starts',pct(sums.stage_galaxy,sums.run_start)],['Reached universe · of starts',pct(sums.stage_universe,sums.run_start)],['Final goal · of starts',pct(sums.goal_universe,sums.run_start)],['Results shown · of starts',pct(sums.results,sums.run_start)],['Replay selected · of results',pct(sums.replay_click,sums.results)],['Actual replay starts · of results',pct(sums.replay_start,sums.results)]].map(x=>card(...x)));
   $('last').replaceChildren(...[['Town',sums.last_town],['Solar system',sums.last_solar],['Galaxy',sums.last_galaxy],['Universe',sums.last_universe]].map(x=>card(...x)));
   $('challenges').replaceChildren(...challengeIds.map((id,i)=>card(challengeLabels[i],sums['challenge_'+id])));

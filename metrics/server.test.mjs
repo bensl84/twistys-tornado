@@ -187,3 +187,73 @@ test('hosted pilot uses a distinct ingress, access key, and persistent pause',as
     assert.equal(summary(f.db).recent.starts,1,'retry is idempotent');
   }finally{await close(app.ingress);await close(app.server);f.done();}
 });
+
+test('opt-in Rush rounds and fixed combo thresholds stay separate through retries and retention',async()=>{
+  const {runInNewContext}=await import('node:vm');
+  const storage=new Map();
+  const window={addEventListener(){},twistyHost:{metricsAvailable:true,storage:{
+    getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)
+  }}};
+  runInNewContext(readFileSync(new URL('../metrics-client.js',import.meta.url),'utf8'),{
+    window,crypto:{randomUUID},document:{querySelector:()=>({content:build})},setTimeout:()=>1,clearTimeout(){}
+  });
+  const m=window.TwistyMetrics;
+  m.rush('start');
+  m.rush('complete');
+  assert.equal(storage.size,0);
+  m.setPreference(true);
+  m.start();
+  m.rush('combo','town',1,7);
+  m.rush('start');
+  m.rush('start');
+  m.tick(1,'town',2);
+  m.gameEvent({kind:'dust'},{stage:'town',tier:2});
+  for(const count of [5,2,5,27,28])m.rush('combo','town',1,count);
+  m.rush('complete');
+  m.rush('replay');
+  m.rush('start');
+  m.rush('exit');
+  const events=JSON.parse(storage.get('twisty-metrics-pending-v1')).map(x=>x.event);
+  assert.deepEqual(events.map(e=>e.type).filter(t=>/^(rush|combo)/.test(t)),
+    ['combo_5','rush_start','combo_5','combo_10','combo_25','rush_complete','rush_replay','rush_start']);
+  for(const extra of [{type:'combo_27'},{type:'rush_name'},{score:27},{name:'player'}]){
+    assert.equal(validateEvent({...events.at(-1),...extra}),false);
+  }
+  m.setPreference(false);
+  m.rush('start');
+  assert.equal(storage.size,0);
+  const f=fixture();
+  try{
+    ingest(f.db,events);
+    ingest(f.db,events);
+    for(const days of [0,15]){
+      const [row]=summary(f.db,Date.now()+days*86400000).daily;
+      assert.deepEqual([row.rush_seconds,row.rush_timed,row.rush_first],[1,1,1]);
+      assert.deepEqual([row.run_start,row.combo_5,row.combo_10,row.rush_start,row.rush_complete,row.rush_replay,
+        row.rush_combo_5,row.rush_combo_10,row.rush_combo_25],[1,1,0,2,1,1,1,1,1]);
+    }
+  }finally{f.done();}
+});
+
+test('dashboard handles pre-Rush rollups and filters combo counts by build',async()=>{
+  const {runInNewContext}=await import('node:vm');
+  const html=readFileSync(new URL('./dashboard.html',import.meta.url),'utf8');
+  const elements=new Map();
+  const element=()=>({value:'',addEventListener(){},append(...nodes){this.children=nodes;},replaceChildren(...nodes){this.children=nodes;}});
+  const document={createElement:element,getElementById(id){
+    if(!elements.has(id))elements.set(id,element());
+    return elements.get(id);
+  }};
+  const script=html.split('<script>')[1].split('</script>')[0].replace('load();setInterval(load,30000);','');
+  const context={document,rows:[{build:'old',run_start:1},{build:'new',run_start:2,combo_5:1,rush_start:4,rush_complete:3,rush_replay:1,rush_combo_25:2}]};
+  runInNewContext(script+';data={daily:rows};draw()',context);
+  const count=(id,index)=>elements.get(id).children[index].children[0].textContent;
+  assert.equal(count('combos',0),'1 / 3 (33%)');
+  assert.equal(count('rush',1),'3 / 4 (75%)');
+  assert.equal(count('rush',2),'1 / 3 (33%)');
+  assert.equal(count('rush',5),'2 / 4 (50%)');
+  elements.get('build').value='old';
+  context.draw();
+  assert.equal(count('rush',0),'0');
+  assert.equal(count('combos',0),'0 / 1 (0%)');
+});

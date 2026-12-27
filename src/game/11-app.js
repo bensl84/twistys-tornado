@@ -21,7 +21,7 @@ function boot() {
     screenToGround(camState(), sx, sy, app.R.width, app.R.height, groundPt);
     const wasDown = G.finger.down;
     G.finger.down = true; G.finger.x = groundPt.x; G.finger.z = groundPt.z;
-    G.lastInputTick = G.tick; if (!wasDown) { G.lastResponseTick = -1; G.bestDF = Infinity; if (!app.simMode && app.running) window.TwistyMetrics?.start(G.stage,G.tier); }
+    G.lastInputTick = G.tick; if (!wasDown) { G.lastResponseTick = -1; G.bestDF = Infinity; if (!app.simMode && app.running && !G.rush) window.TwistyMetrics?.start(G.stage,G.tier); }
   }
   function lift() { if (app.G) app.G.finger.down = false; }
 
@@ -30,6 +30,7 @@ function boot() {
     if (app.R) app.R.reset();
     const theme = (stageId || 'town') !== 'town' ? null : opts.theme !== undefined ? opts.theme : themeForLoop(app.loop);
     app.G = createGame(seed, stageId || 'town', app.colorId, app.timerMode, theme);
+    if (opts.rushDay) beginRush(app.G,opts.rushDay);
     app.postWinSeconds = 0;
     app.arriving = !!opts.arriving;
     const stageIndex = LEVEL_NAMES.findIndex(([id]) => id === app.G.stage);
@@ -44,7 +45,8 @@ function boot() {
     app.R.setEnvironment(app.G.stage, app.G.stageDef.env);
     app.R.setTheme(app.G.theme);
     app.R.buildObjects(app.G.objs, app.G.stageDef.types);
-    app.R.setColor(app.colorId);
+    if (app.simMode) app.R.setColor(app.colorId);
+    else skins.apply(app.G,app.R);
     const wasTornado = app.R.form === 'tornado';
     app.R.setForm(app.G.stageDef.form);
     if (wasTornado && app.G.stageDef.form === 'blackhole') app.G.slowmo = TUNING.SLOWMO_S * 1.5; // the collapse into a black hole gets a beat
@@ -59,9 +61,9 @@ function boot() {
       app.starterPickup = town.objs.find(o => o.starterPickup);
       town.listeners.push(e => {
         if (e.kind === 'supersize') clearPickupGuide();
-        if (e.kind === 'absorb' && app.starterPickup && town.lastInputTick >= 0) {
+        if ((e.kind === 'absorb' || (town.rush && e.kind === 'dust')) && app.starterPickup && town.lastInputTick >= 0) {
           clearPickupGuide();
-          showToast('Nice! Keep collecting to grow.');
+          showToast(town.rush ? 'Keep sweeping for a combo!' : 'Nice! Keep collecting to grow.');
         }
       });
     }
@@ -74,6 +76,7 @@ function boot() {
   function nextStage() {
     const G = app.G; if (!G || !G.stageDef.next) return false;
     if (G.stageDef.last && !app.simMode) {
+      if (app.steeredTown) announceSkins(skins.completed(themeForLoop(app.loop)));
       app.finishedWorld = app.loop;
       app.finishedFinds = runFinds;
       app.loop = Math.min(lastWorld, app.loop + 1);
@@ -99,6 +102,20 @@ function boot() {
 //#end
   // The 1.0 loop counter remains the high water mark. Choosing an earlier world
   // only changes the next run, never the set of worlds the player has earned.
+  const skins = createSkins(readStore,writeStore);
+  let rewards = [];
+  function announceSkins(names) {
+    if (!names?.length) return;
+    rewards.push(...names);
+    if (!app.finale) { showToast(names.join(' + ') + ' unlocked!'); app.audio.chime(); }
+  }
+  const rushPick = document.getElementById('rush-pick');
+  const rushResults = document.getElementById('rush-results');
+  const rushKey = 'twisty-rush-v1';
+  let records;
+  try { records = JSON.parse(readStore(rushKey,'[]')); } catch { records = []; }
+  if (!Array.isArray(records)) records = [];
+  const rushBest = () => Number.isSafeInteger(records[app.loop]) ? records[app.loop] : 0;
   const BOOK_KEY = 'twisty-book-v1';
   const lastWorld = Discoveries.space - 1;
   app.unlocked = Math.min(lastWorld, Math.max(0, parseInt(readStore(LOOP_KEY, '0'), 10) || 0));
@@ -133,7 +150,7 @@ function boot() {
   function watchDiscoveries(game) {
     const town = game.stage === 'town';
     const page = town ? app.loop : Discoveries.space;
-    if (town) runFinds = 0;
+    if (town) { runFinds = 0; app.steeredTown = false; }
     function showGoal() {
       const goals = Discoveries.goals(book, page);
       const goal = goals.find(g => !g.done && game.stageDef.byId[g.id]);
@@ -143,9 +160,13 @@ function boot() {
     showGoal();
     game.listeners.push(event => {
       if (app.simMode || !app.running || app.resultsOpen || app.finale || game.lastInputTick < 0) return;
+      if (event.kind === 'rushBonus') { showToast('Daily goal! +8 seconds'); app.audio.chime(); }
       if (event.kind !== 'absorb' && event.kind !== 'dust') return;
       const id = game.objs[event.id].type.id;
       if (game.timedOut && id === game.goalId) return;
+      if (town) app.steeredTown = true;
+      announceSkins(skins.pickup(game,game.objs[event.id],game.comboCount));
+      window.TwistyMetrics?.rush?.('combo',game.stage,game.tier,game.comboCount);
       const first = !book[page][id];
       if (!Discoveries.collect(book, page, id)) return;
       if (first) runFinds++;
@@ -176,14 +197,24 @@ function boot() {
   }
   const timerPick = document.getElementById('timer-pick');
   function syncTimerPick() {
-    for (const b of timerPick.querySelectorAll('[data-timer]')) b.setAttribute('aria-pressed', String(b.dataset.timer === app.timerMode));
+    for (const b of timerPick.querySelectorAll('[data-timer]')) b.setAttribute('aria-pressed', String(!app.rushing && b.dataset.timer === app.timerMode));
+    rushPick.setAttribute('aria-pressed',String(!!app.rushing));
+    startEl.classList.toggle('rushing',!!app.rushing);
+    startEl.querySelector('.start-instruction').textContent = app.rushing ? 'Destruction Rush · Pick a color' : 'Pick a color to play';
+    if (app.rushing) {
+      readout('timer-summary','60 seconds · Chain pickups for up to 5× points');
+      return;
+    }
     const T = TUNING, { town, space } = T.LEVEL_TIMERS[app.timerMode];
     const seconds = town + 3 * space + 4 * T.LEVEL_FINISH_GRACE_S +
       3 * T.LEVEL_CELEBRATION_S + T.LAST_LEVEL_CELEBRATION_S +
       T.FINALE_ZOOM_S + T.FINALE_DARK_S + T.FINALE_FLASH_S;
     readout('timer-summary', 'Up to ' + Math.ceil(seconds / 60) + ' min for the full run');
   }
-  timerPick.addEventListener('click', e => { const b = e.target.closest('[data-timer]'); if (!b || app.simMode) return; app.timerMode = b.getAttribute('data-timer'); writeStore(TIMER_KEY, app.timerMode); syncTimerPick(); });
+  rushPick.addEventListener('click', () => {
+    if (!app.simMode) { app.rushing = !app.rushing; syncTimerPick(); }
+  });
+  timerPick.addEventListener('click', e => { const b = e.target.closest('[data-timer]'); if (!b || app.simMode) return; app.rushing = false; app.timerMode = b.getAttribute('data-timer'); writeStore(TIMER_KEY, app.timerMode); syncTimerPick(); });
   syncTimerPick();
   app.resultsOpen=false;app.completedRun=null;
   const hud=document.getElementById('run-hud'),results=document.getElementById('results');
@@ -191,6 +222,19 @@ function boot() {
   function updateRunHud() {
     hud.classList.toggle('hidden',!app.running||app.resultsOpen||!!app.finale||!!app.G.overview);
     const s=summarizeRun(app.run),town=app.G.stage==='town';
+    const G = app.G;
+    hud.classList.toggle('rushing',!!G.rush);
+    document.getElementById('rush-hud').hidden = !G.rush;
+    if (G.rush) {
+      readout('rush-score', G.points.toLocaleString() + ' pts');
+      readout('rush-mission', G.rush.bonus ? '✓ Daily goal · +8s' : 'Sweep up ' + G.hits + '/' + G.rush.target + ' for +8s');
+    }
+    const chain = document.getElementById('chain');
+    chain.hidden = G.comboCount < 2;
+    if (!chain.hidden) {
+      readout('chain-label', G.comboCount + ' combo' + (G.rush ? ' · ' + G.multiplier + '× points' : ''));
+      chain.lastElementChild.style.transform = 'scaleX(' + Math.min(1,(G.comboUntil-G.levelT)/COMBO_WINDOW) + ')';
+    }
     const strength = app.G.tier - 1;
     readout('hud-form', town ? (strength ? 'F' + strength + ' tornado' : 'Dust devil') : 'Black hole');
     hud.classList.toggle('f5', town && strength === 5);
@@ -206,7 +250,7 @@ function boot() {
     const G = app.G, T = TUNING, left = Math.max(0, G.levelLimit - G.levelT);
     const live = app.running && !app.resultsOpen && !app.finale && !G.overview;
     readout('hud-left', G.won ? 'done' : formatDuration(Math.ceil(left - 1e-9)));
-    const best = bestFor(G.timerMode, G.stage); readout('hud-best', best === null ? '–' : formatDuration(best));
+    const best = bestFor(G.timerMode, G.stage); readout('hud-best', G.rush ? rushBest().toLocaleString() : best === null ? '–' : formatDuration(best));
     hudClock.classList.toggle('low', !G.won && left <= T.SUPER_SIZE_AT_S);
     const showCd = live && !G.won && left <= T.SUPER_SIZE_AT_S;
     countdownEl.classList.toggle('hidden', !showCd);
@@ -233,6 +277,35 @@ function boot() {
     }
     arrowEl.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${deg.toFixed(1)}deg)`;
   }
+  function finishRush(G) {
+    app.resultsOpen = true;
+    releaseInput();
+    window.TwistyMetrics?.rush?.('complete',G.stage,G.tier);
+    syncPause();
+    clearPickupGuide();
+    pauseButton.classList.add('hidden');
+    const previous = rushBest();
+    if (G.points > previous) {
+      records[app.loop] = G.points;
+      writeStore(rushKey,JSON.stringify(records));
+    }
+    readout('rush-title',G.points > previous ? 'New town record!' : 'Time’s up!');
+    readout('rush-final',G.points.toLocaleString());
+    readout('rush-record',Discoveries.worlds[app.loop].name + ' best · ' + rushBest().toLocaleString());
+    readout('rush-earned',rewards.length ? 'Unlocked · ' + rewards.join(' + ') : 'Chain 5 pickups to double your points');
+    readout('rush-stats',G.hits+' swept up · Best combo '+G.bestChain+(G.rush.bonus?' · +8s earned':''));
+    updateRunHud();
+    toastEl.classList.add('hidden');
+    rushResults.showModal();
+    document.getElementById('rush-again').focus();
+  }
+  rushResults.addEventListener('cancel', e => e.preventDefault());
+  document.getElementById('rush-again').addEventListener('click', () => {
+    if (!rushResults.open) return;
+    window.TwistyMetrics?.rush?.('replay',app.G.stage,app.G.tier);
+    rushResults.close();
+    startLive();
+  });
   function showResults() {
     const s=app.completedRun;app.resultsOpen=true;syncPause();
     if (!app.simMode) window.TwistyMetrics?.results('universe',6);
@@ -240,7 +313,7 @@ function boot() {
     const earned = Discoveries.goals(book, app.finishedWorld).filter(goal => goal.done).length;
     const found = app.finishedFinds;
     readout('run-discoveries', 'Collection book · ' + found + (found === 1 ? ' new find' : ' new finds') +
-      ' · ' + earned + '/3 goals in ' + Discoveries.worlds[app.finishedWorld].name);
+      ' · ' + earned + '/3 goals in ' + Discoveries.worlds[app.finishedWorld].name + (rewards.length ? ' · Unlocked ' + rewards.join(' + ') : ''));
     fillLevelTable(app.completedLevels||{});
     // The biggest black hole pulls you in on Long.
     document.getElementById('results-title').textContent = app.completedSwallowed ? 'Swallowed by the black hole!' : 'What a whirlwind!';
@@ -326,6 +399,7 @@ function boot() {
     if (complete) { const prev = bestFor(mode, 'run'), nb = clean && (prev === null || total < prev - 1e-6); if (nb) setBest(mode, 'run', total); row('Whole run', formatDuration(total), nb ? formatDuration(total) + ' ★' : prev === null ? '–' : formatDuration(prev), nb); }
   }
   document.getElementById('play-again').addEventListener('click',()=>{
+    rewards = [];
     setTimeout(() => showWorldCard(app.G.theme), 250);
     pauseButton.classList.remove('hidden');
     if (!app.simMode) window.TwistyMetrics?.replay(app.G.stage,app.G.tier);
@@ -409,7 +483,7 @@ function boot() {
   const pauseButton = document.getElementById('web-pause');
   const pauseMenu = document.getElementById('pause-menu');
   const gamePaused = () => pauseMenu.open;
-  const returnToStart = () => location.reload();
+  const returnToStart = () => { if (app.G?.rush) window.TwistyMetrics?.rush?.('exit'); location.reload(); };
   function pauseGame() {
     if (!app.running || app.resultsOpen || app.finale || gamePaused()) return;
     pauseMenu.showModal();
@@ -433,7 +507,7 @@ function boot() {
 //#ios
   const pauseButton = document.getElementById('ios-pause');
   const gamePaused = () => window.twistyHost.paused;
-  const returnToStart = () => { window.TwistyMetrics?.checkpoint(); window.twistyHost.open('restart'); };
+  const returnToStart = () => { if (app.G?.rush) window.TwistyMetrics?.rush?.('exit'); window.TwistyMetrics?.checkpoint(); window.twistyHost.open('restart'); };
   pauseButton.addEventListener('click', () => window.twistyHost.open('pause'));
   document.getElementById('ios-privacy').addEventListener('click', () => window.twistyHost.open('privacy'));
   document.addEventListener('twisty-pause', syncPause);
@@ -446,6 +520,7 @@ function boot() {
     app.audio.setPaused(document.hidden || app.contextLost || app.resultsOpen || gamePaused());
   }
   document.addEventListener('visibilitychange', syncPause);
+  document.getElementById('rush-home').addEventListener('click',returnToStart);
   document.getElementById('results-home').addEventListener('click', returnToStart);
 
   // ---- WebGL context loss ----
@@ -473,7 +548,7 @@ function boot() {
     app.raf = requestAnimationFrame(frame);
     if (app.contextLost || document.hidden || app.resultsOpen || gamePaused()) { app.last = now; app.acc = 0; return; }
     const G = app.G;
-    const activeSeconds=Math.max(0,(now-app.last)/1000);
+    const activeSeconds=Math.min(G.rush ? Math.max(0,G.levelLimit-G.levelT) : Infinity, Math.max(0,(now-app.last)/1000));
     let elapsed = Math.min(0.1, activeSeconds); app.last = now;
     adaptQuality(activeSeconds);
     if(G.overview){updateOrbits(G,elapsed);app.R.update(G,elapsed);app.R.render();updateRunHud();return;}
@@ -481,6 +556,7 @@ function boot() {
     if(!app.finale){
       if (G.won) app.postWinSeconds += activeSeconds;
       advanceLevelClock(G, activeSeconds);
+      if (G.rush && G.timedOut) { finishRush(G); return; }
       app.acc += elapsed;
       let n = 0;
       while (app.acc >= DT && n < 4) { stepGame(G, 0); app.acc -= DT; n++; }
@@ -505,9 +581,16 @@ function boot() {
     updatePickupGuide();
   }
   function startLive() {
+    rewards = [];
+    toastEl.classList.add('hidden');
     app.resultsOpen=false;app.completedRun=null;results.classList.add('hidden');
     app.finale = null; setFade(0, false); if (app.R) app.R.setFinale(0);
-    try { if (!app.G || app.G.won || app.G.stage !== 'town' || app.G.colorId !== app.colorId || app.G.timerMode !== app.timerMode || app.G.theme !== themeForLoop(app.loop)) { newGame((Date.now() % 100000) | 0, {}); app.winShown = false; } }
+    try {
+      if (app.rushing) {
+        const day = rushDay();
+        newGame(day, {rushDay:day});
+        window.TwistyMetrics?.rush?.('start',app.G.stage,app.G.tier);
+      } else if (!app.G || app.G.won || app.G.stage !== 'town' || app.G.colorId !== app.colorId || app.G.timerMode !== app.timerMode || app.G.theme !== themeForLoop(app.loop)) { newGame((Date.now() % 100000) | 0, {}); app.winShown = false; } }
     catch (e) { console.error('start failed', e); showFailure('This viewer could not start 3D graphics (' + String(e && e.message || e).slice(0, 80) + ').'); return; }
     startEl.classList.add('hidden');
     pauseButton.classList.remove('hidden');
@@ -522,16 +605,16 @@ function boot() {
   // Start = pick a color. Five discs; tapping one is the single start tap.
   function pickFrom(e) { const d = e.target && e.target.closest ? e.target.closest('[data-color]') : null; if (d) app.colorId = d.getAttribute('data-color'); return !!d; }
 //#web
-  startEl.addEventListener('touchend', e => { if (e.target.closest('#metrics-parent,#timer-pick,#world-book')) return; e.preventDefault(); if (app.simMode || !pickFrom(e)) return; startLive(); }, touchOpts);
+  startEl.addEventListener('touchend', e => { if (e.target.closest('#metrics-parent,#timer-pick,#world-book,#skins-open')) return; e.preventDefault(); if (app.simMode || !pickFrom(e)) return; startLive(); }, touchOpts);
 //#end
 //#ios
-  startEl.addEventListener('touchend', e => { if (e.target.closest('#ios-privacy,#timer-pick,#world-book')) return; e.preventDefault(); if (app.simMode || !pickFrom(e)) return; startLive(); }, touchOpts);
+  startEl.addEventListener('touchend', e => { if (e.target.closest('#ios-privacy,#timer-pick,#world-book,#skins-open')) return; e.preventDefault(); if (app.simMode || !pickFrom(e)) return; startLive(); }, touchOpts);
 //#end
 //#web
-  startEl.addEventListener('click', e => { if (e.target.closest('#metrics-parent,#timer-pick,#world-book') || app.simMode || !pickFrom(e)) return; startLive(); });
+  startEl.addEventListener('click', e => { if (e.target.closest('#metrics-parent,#timer-pick,#world-book,#skins-open') || app.simMode || !pickFrom(e)) return; startLive(); });
 //#end
 //#ios
-  startEl.addEventListener('click', e => { if (e.target.closest('#ios-privacy,#timer-pick,#world-book') || app.simMode || !pickFrom(e)) return; startLive(); });
+  startEl.addEventListener('click', e => { if (e.target.closest('#ios-privacy,#timer-pick,#world-book,#skins-open') || app.simMode || !pickFrom(e)) return; startLive(); });
 //#end
   window.TwistyMetrics?.initUI();
 

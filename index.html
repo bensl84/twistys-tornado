@@ -50,7 +50,7 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
 <head>
 <meta charset="utf-8">
 <title>Twisty’s Tornado</title>
-<meta name="twisty-build" content="2026-12-19-twisty-v29-hosting">
+<meta name="twisty-build" content="2026-12-27-twisty-v30-rush">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-itunes-app" content="app-id=6838067563">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -305,13 +305,58 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
   #start .game-title { font-size:clamp(22px,7vmin,30px); }
   #start .disc { width:clamp(44px,13vmin,56px); height:clamp(44px,13vmin,56px); }
 }
+#start-tools { display:flex; align-items:stretch; justify-content:center; gap:8px; max-width:100%; }
+#timer-pick #rush-pick { color:#ffe098; background:#442445; border-color:#ffbe6a; }
+#timer-pick #rush-pick[aria-pressed=true] { background:#ffd26d; color:#351c35; }
+#start.rushing .start-instruction { color:#ffdf92; }
+#rush-hud b { display:block; color:#ffda84; font-size:20px; line-height:1.25; }
+#rush-mission { color:#d1f8dc; }
+#run-hud.rushing > :is(#hud-stage,#hud-mass,#hud-quest), #run-hud.rushing > div:has(#hud-total),
+#run-hud.rushing #hud-time { display:none; }
+#chain { font-size:15px; color:#ffe296; font-weight:800; }
+#chain i { display:block; height:4px; background:linear-gradient(90deg,#ff994e,#ffe880); transform-origin:left; border-radius:4px; }
+#rush-results { color:#fff6df; background:radial-gradient(ellipse at 100% 0,#553057,transparent 70%),#102635; padding:clamp(14px,4vmin,30px); width:min(360px,80vw); border:1px solid #ffd48675; border-radius:26px; text-align:center; box-shadow:0 20px 80px #0007; }
+#rush-results::backdrop { background:#06131caa; }
+#rush-results h2 { margin:8px 0; font-size:clamp(22px,5vmin,32px); }
+.rush-kicker { font-size:13px; letter-spacing:2px; color:#ffc96e; font-weight:800; }
+#rush-final { display:block; font-size:clamp(38px,9vmin,64px); color:#ffda84; font-variant-numeric:tabular-nums; }
+#rush-record { font-weight:700; color:#beefcf; margin:4px 0; }
+#rush-stats { font-size:15px; }
+#rush-results .primary-action { background:#ffda84; }
+@media(max-width:540px) {
+  #start-tools .book-link { padding-inline:8px; font-size:14px; }
+  #start-tools .book-caption { font-size:11px; }
+  #timer-pick { gap:5px; }
+  #timer-pick button { padding-inline:8px; font-size:14px; gap:2px; }
+  #timer-pick .clock { display:none; }
+  #run-hud { font-size:11px; padding:8px 10px; }
+}
+@media(max-height:380px) {
+  #rush-stats { margin:7px 0; }
+  #start-tools .book-link { font-size:13px; }
+}
+#rush-earned { color:#ffe39b; font-size:14px; margin:5px 0 14px; }
+@media (max-height:350px) {
+  #rush-results { padding-block:8px; }
+  #rush-results h2, #rush-earned { margin-block:3px; }
+}
   .ios-download { display:flex; align-items:center; justify-content:center; min-height:44px; margin:12px 0; padding:0 10px; border-radius:14px; background:#203f4c; color:#b5efca; text-align:center; font-size:15px; font-weight:700; touch-action:manipulation; }
   .ios-download:focus-visible { outline:3px solid #ffd447; outline-offset:3px; }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="run-hud" class="hidden" aria-label="Current run statistics"><div id="hud-stage">Farm city · 1 of 4</div><div><span id="hud-form">Tornado</span><strong id="hud-time">0:00</strong></div><div id="hud-quest"></div><div id="hud-mass">Farm city consumed: 0.0%</div><div>Run time <span id="hud-total">0:00</span></div><div id="hud-clock">Level time left <span id="hud-left">1:30</span> · Best <span id="hud-best">–</span></div></div>
+<div id="run-hud" class="hidden" aria-label="Current run statistics"><div id="rush-hud" hidden><b id="rush-score"></b><span id="rush-mission"></span></div><div id="chain" hidden><span id="chain-label"></span><i></i></div><div id="hud-stage">Farm city · 1 of 4</div><div><span id="hud-form">Tornado</span><strong id="hud-time">0:00</strong></div><div id="hud-quest"></div><div id="hud-mass">Farm city consumed: 0.0%</div><div>Run time <span id="hud-total">0:00</span></div><div id="hud-clock">Level time left <span id="hud-left">1:30</span> · Best <span id="hud-best">–</span></div></div>
+<dialog id="rush-results" aria-labelledby="rush-title">
+  <div class="rush-kicker">⚡ DESTRUCTION RUSH</div>
+  <h2 id="rush-title">Time’s up!</h2>
+  <strong id="rush-final"></strong>
+  <p id="rush-record"></p><p id="rush-stats"></p><p id="rush-earned"></p>
+  <div class="game-actions">
+    <button id="rush-home" type="button">Back to start</button>
+    <button class="primary-action" id="rush-again" type="button">Try again</button>
+  </div>
+</dialog>
 <section id="results" class="hidden" role="dialog" aria-modal="true" aria-labelledby="results-title">
   <div class="card">
     <h1 id="results-title">What a whirlwind!</h1>
@@ -343,11 +388,13 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
 <div id="map-note" class="hidden">An illustrated universe • Sizes, distances and orbits are simplified for play • Tap ◎ to return</div>
 <div id="start" aria-label="Pick a tornado color to start">
   <h1 class="game-title">Twisty’s Tornado</h1>
+  <div id="start-tools">
   <button type="button" id="world-book" class="book-link" aria-haspopup="dialog">
     <span id="world-choice"></span><span class="book-caption">Worlds &amp; collection book ›</span>
   </button>
+  </div>
   <p class="start-instruction">Pick a color to play</p>
-  <div id="metrics-parent"><div id="metrics-parent-panel" hidden><label><input id="metrics-parent-check" type="checkbox">Share play milestones in this local test</label><p>Local testing only: sends stage progress and play time to a private dashboard on this computer. No name or location. Turn this off here at any time.</p></div><button id="metrics-parent-open" type="button" hidden>Local test metrics</button></div>
+  <div id="metrics-parent"><div id="metrics-parent-panel" hidden><label><input id="metrics-parent-check" type="checkbox">Share play milestones in this local test</label><p>Share active playtime, stages, combo milestones, challenges and retries with a private dashboard on this computer. No name or location. Turn this off here at any time.</p></div><button id="metrics-parent-open" type="button" hidden>Local test metrics</button></div>
   <div class="row">
     <button type="button" class="disc" data-color="blue" aria-label="Start with a blue tornado"><svg viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="#3a86ff" stroke-width="8" stroke-linecap="round"><path d="M18 22 Q50 8 82 22"/><path d="M24 36 Q50 26 76 36"/><path d="M32 50 Q50 43 68 50"/><path d="M40 63 Q50 58 60 63"/><path d="M46 76 Q50 74 54 76"/><path d="M48 88 L50 90"/></g></svg></button>
     <button type="button" class="disc" data-color="teal" aria-label="Start with a teal tornado"><svg viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="#2ec4b6" stroke-width="8" stroke-linecap="round"><path d="M18 22 Q50 8 82 22"/><path d="M24 36 Q50 26 76 36"/><path d="M32 50 Q50 43 68 50"/><path d="M40 63 Q50 58 60 63"/><path d="M46 76 Q50 74 54 76"/><path d="M48 88 L50 90"/></g></svg></button>
@@ -359,6 +406,7 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
     <button type="button" data-timer="quick" aria-pressed="false" aria-label="Short: 45 seconds for the town, 30 seconds for each space level"><svg class="clock" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M12 12 L12 7" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><path d="M12 2 A10 10 0 0 1 20.7 7 L12 12 Z" fill="currentColor"/></svg>Short</button>
     <button type="button" data-timer="normal" aria-pressed="true" aria-label="Normal: 90 seconds for the town, 60 seconds for each space level"><svg class="clock" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M12 12 L12 7" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><path d="M12 2 A10 10 0 0 1 22 12 L12 12 Z" fill="currentColor"/></svg>Normal</button>
     <button type="button" data-timer="long" aria-pressed="false" aria-label="Long: 4 minutes for the town, 3 minutes for each space level"><svg class="clock" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor" stroke="currentColor" stroke-width="2.5"/></svg>Long</button>
+    <button type="button" id="rush-pick" aria-pressed="false" aria-label="Destruction Rush, 60 seconds">⚡ Rush</button>
   </div>
   <p id="timer-summary"></p>
 </div>
@@ -1316,6 +1364,7 @@ function createGame(seed, stageId, colorId, timerMode, theme) {
     hitstop: 0, slowmo: 0, timeScale: 1, fovPunch: 0, shake: 0, shakeSeed: 0,
     camDist: 0, camDistTarget: 0, camPitch: TUNING.CAM_PITCH, focus: { x: 0, z: 0 }, camPos: { x: 0, y: 0, z: 0 },
     events: [],                                // {t, kind, size, tier, id}
+    points: 0, hits: 0, comboCount: 0, comboUntil: 0, bestChain: 0, multiplier: 1,
     absorbCount: 0, tierUps: 0, won: false, winT: null, firstAbsorbOfTier: {},
     timerMode: Object.hasOwn(TUNING.LEVEL_TIMERS, timerMode) ? timerMode : TUNING.LEVEL_TIMER_DEFAULT, levelT: 0, levelLimit: 0, levelWinT: null,
     superSized: false, superT: 0, superFrom: 0, superTo: 0, timedOut: false,
@@ -1373,6 +1422,12 @@ function updateOrbits(G, dt) {
 function advanceLevelClock(G, seconds) {
   if (G.won) return;
   G.levelT += seconds;
+  if (G.levelT >= G.comboUntil) { G.comboCount = 0; G.multiplier = 1; }
+  if (G.rush) {
+    G.levelT = Math.min(G.levelT, G.levelLimit);
+    G.timedOut = G.levelT >= G.levelLimit;
+    return;
+  }
   const left = G.levelLimit - G.levelT;
   if (!G.superSized && left <= TUNING.SUPER_SIZE_AT_S + 1e-9) startSuperSize(G);
   if (!G.timedOut && left <= 1e-9) timeUp(G);
@@ -1390,6 +1445,7 @@ function stepGame(G, clockSeconds = DT) {
   G.tick++;
   const T = TUNING;
   if (clockSeconds) advanceLevelClock(G, clockSeconds);
+  if (G.rush && G.timedOut) return;
   if (G.swallowT > 0) stepSwallow(G, DT); // hitstop and slow-mo cannot stretch the pull-in
   if (G.superT > 0) {
     G.superT = Math.max(0, G.superT - DT);
@@ -1547,6 +1603,7 @@ function finishAbsorb(G, o) {
   if(o.state===2)return; // Count every consumed object exactly once, including non-growing dust.
   o.state = 2;
   G.massStats.consumedMass+=objectMass(o);
+  scorePickup(G, o);
   const T = TUNING;
   const frac = clamp(o.size / G.power, 0, 1);
   const tierOfObj = o.type.tier;
@@ -1561,7 +1618,7 @@ function finishAbsorb(G, o) {
   if (!G.firstAbsorbOfTier[tierOfObj]) { G.firstAbsorbOfTier[tierOfObj] = true; firstOfTier = true; if (tierOfObj > 1) G.slowmo = T.SLOWMO_S; }
   G.emit('absorb', { size: o.size, tier: tierOfObj, id: o.id, frac, conversion, firstOfTier, x: o.x, z: o.z });
   checkTierUps(G);
-  if (o.type.id === G.goalId && !G.won) { G.won = true; G.winT = G.time; G.levelWinT = G.levelT; G.slowmo = T.SLOWMO_S * 2; G.emit('win', { t: G.time, stage: G.stage, final: !!G.stageDef.last, levelT: G.levelT, timedOut: G.timedOut }); }
+  if (!G.rush && o.type.id === G.goalId && !G.won) { G.won = true; G.winT = G.time; G.levelWinT = G.levelT; G.slowmo = T.SLOWMO_S * 2; G.emit('win', { t: G.time, stage: G.stage, final: !!G.stageDef.last, levelT: G.levelT, timedOut: G.timedOut }); }
   void prevPower;
 }
 
@@ -1652,7 +1709,19 @@ function createStormDebris(THREE, scene) {
   mesh.visible = false;
   mesh.count = 0;
   scene.add(mesh);
-  let cursor = 0;
+  // Reserve three broken shock rings in the same draw call as the splinters.
+  const arcs = Array.from({length:12}, (_,i) => {
+    const a = i*Math.PI/6;
+    return {a,x:Math.sin(a),z:Math.cos(a)};
+  });
+  const waves = Array.from({length:3}, () => ({age:1}));
+  const capacity = limit - waves.length*arcs.length;
+  let cursor = 0, waveCursor = 0;
+  function impact(x,z,radius,gold) {
+    const wave = waves[waveCursor];
+    waveCursor = (waveCursor+1)%waves.length;
+    wave.x = x; wave.z = z; wave.radius = radius; wave.gold = gold; wave.age = 0;
+  }
   // Width, wall height, depth, ridge rise and roof paint from 03-geometry.
   const buildings = {
     shed:[3,2.3,2.4,.9,0x8a8a84], house:[10,4.6,8,3,0x7d5a4e],
@@ -1661,14 +1730,20 @@ function createStormDebris(THREE, scene) {
   };
 
   function onEvent(e,G) {
-    if (e.kind !== 'pull' || G.stage !== 'town' || e.tier < 3 || reduced.matches) return;
+    if (G.stage !== 'town' || reduced.matches) return;
+    // Only completed pickups trigger the second pulse at the funnel.
+    if (e.kind === 'absorb' && G.comboCount >= 3 && G.comboCount%3 === 0) {
+      impact(G.pos.x,G.pos.z,G.funnelR()*(2.6 + Math.min(12,G.comboCount)*.12),true);
+    }
+    if (e.kind !== 'pull' || e.tier < 3) return;
     const o = G.objs[e.id], id = o.type.id, paint = o.type.colors[o.colorIndex];
     const rnd = mulberry32((e.id * 7919 + G.tick) >>> 0);
     const f5 = G.tier >= 6, s = o.scale, size = o.type.size;
     const c = Math.cos(o.ry), sn = Math.sin(o.ry);
-    function piece(x,y,z,w,h,d,color,tilt=0) {
+    if (buildings[id] || id === 'silo' || id === 'elevator') impact(o.startX,o.startZ,o.size*.85,false);
+    function piece(x,y,z,w,h,d,color,tilt=0,delay=0) {
       const p = pool[cursor];
-      cursor = (cursor + 1) % limit;
+      cursor = (cursor + 1) % capacity;
       const dx = s*(x*c + z*sn), dz = s*(z*c - x*sn);
       p.x = o.startX + dx; p.y = s*y; p.z = o.startZ + dz;
       p.w = s*w; p.h = s*h; p.d = s*d; p.color = color;
@@ -1676,7 +1751,7 @@ function createStormDebris(THREE, scene) {
       p.spin = (rnd()<.5 ? -1 : 1)*(2 + rnd()*5);
       p.vx = dx*2 + (rnd()-.5)*5; p.vz = dz*2 + (rnd()-.5)*5;
       p.vy = (4 + rnd()*6 + Math.sqrt(o.size))*(f5 ? 1.35 : 1);
-      p.age = 0; p.life = 1.25 + rnd()*.8 + (f5 ? .45 : 0);
+      p.age = -delay; p.life = 1.25 + rnd()*.8 + (f5 ? .45 : 0);
     }
     if (buildings[id]) {
       const [w,h,d,r,roof] = buildings[id];
@@ -1686,7 +1761,12 @@ function createStormDebris(THREE, scene) {
         piece(0,h/2,side*d/2,w*.65,h*.8,.15,paint);
       }
       for (let i=0;i<(f5 ? 10 : 5);i++) {
-        piece((rnd()-.5)*w,h*rnd(),(rnd()-.5)*d,w*(.2+.28*rnd()),.18,.32,i%2 ? 0xbb8049 : 0xf1d09b);
+        piece((rnd()-.5)*w,h*rnd(),(rnd()-.5)*d,w*(.2+.28*rnd()),.18,.32,i%2 ? 0xbb8049 : 0xf1d09b,0,.09+i*.018);
+      }
+      // Bright loft beams tumble out after the roof separates.
+      for (const side of [-1,1]) {
+        piece(side*w*.22,h,0,.28,.32,d*.78,0xffc676,0,.12);
+        piece(0,h,side*d*.32,w*.72,.32,.28,0xbf7346,0,.18);
       }
     } else if (id === 'tree' || id === 'pine') {
       for (let i=0;i<6;i++) {
@@ -1698,7 +1778,7 @@ function createStormDebris(THREE, scene) {
       }
     } else if (id === 'fence' || id === 'table') {
       for (let i=-2;i<=2;i++) piece(i*.4,.7,0,.28,1.3,.13,paint);
-    } else if (id === 'rv' || id === 'boat' || id === 'bus' || id === 'dumpster') {
+    } else if (id === 'car' || id === 'rv' || id === 'boat' || id === 'bus' || id === 'dumpster') {
       for (const side of [-1,1]) {
         piece(0,1,side*.8,size*.32,1,.15,paint);
         piece(side*size*.22,1.6,0,1.3,.1,1,0x789aaf);
@@ -1708,7 +1788,8 @@ function createStormDebris(THREE, scene) {
 
   function reset() {
     for (const p of pool) p.life = 0;
-    cursor = mesh.count = 0;
+    for (const wave of waves) wave.age = 1;
+    waveCursor = cursor = mesh.count = 0;
     mesh.visible = false;
   }
 
@@ -1719,9 +1800,26 @@ function createStormDebris(THREE, scene) {
     }
     const radius = G.funnelR(), speed = (G.tier >= 6 ? 4 : 3)*radius + 8;
     let count = 0;
-    for (const p of pool) {
+    for (const wave of waves) {
+      if (wave.age >= 1) continue;
+      wave.age += dt/(wave.gold ? .48 : .36);
+      if (wave.age >= 1) continue;
+      const fade = 1-wave.age, r = wave.radius*(1-.75*fade*fade);
+      const width = wave.radius*.095*fade;
+      for (const arc of arcs) {
+        dummy.position.set(wave.x+r*arc.x,.16+width*.15,wave.z+r*arc.z);
+        dummy.rotation.set(0,arc.a,0);
+        dummy.scale.set(r*.46*fade,width*.3,width);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(count,dummy.matrix);
+        mesh.setColorAt(count++,tint.setHex(wave.gold ? 0xffc530 : 0xffefd2));
+      }
+    }
+    for (let i=0;i<capacity;i++) {
+      const p = pool[i];
       if (!p.life) continue;
       p.age += dt;
+      if (p.age < 0) continue;
       if (p.age >= p.life) { p.life = 0; continue; }
       const dx = p.x-G.pos.x, dz = p.z-G.pos.z, distance = Math.hypot(dx,dz);
       // Let the roof separate first, then entrain it in the pickup spiral.
@@ -2382,7 +2480,7 @@ function createRenderer(THREE, canvas, opts) {
     const g = new THREE.LatheGeometry(pts, GRAPHICS.funnelSegments);
     return g;
   })();
-  const funnelUniforms = { uTime: { value: 0 }, uLean: { value: new THREE.Vector2(0, 0) }, uSquash: { value: 1 }, uScale: { value: new THREE.Vector2(1, 1) }, uColor: { value: new THREE.Color(0xa99c8a) }, uCore: { value: new THREE.Color(0x6a5f55) }, uAlpha: { value: 0.66 }, uSky: { value: new THREE.Color(0xb8cbdc) }, uFog: { value: new THREE.Vector2(70, 400) }, uSeed: { value: 0 } };
+  const funnelUniforms = { uSkin: { value: 0 }, uTime: { value: 0 }, uLean: { value: new THREE.Vector2(0, 0) }, uSquash: { value: 1 }, uScale: { value: new THREE.Vector2(1, 1) }, uColor: { value: new THREE.Color(0xa99c8a) }, uCore: { value: new THREE.Color(0x6a5f55) }, uAlpha: { value: 0.66 }, uSky: { value: new THREE.Color(0xb8cbdc) }, uFog: { value: new THREE.Vector2(70, 400) }, uSeed: { value: 0 } };
   const funnelMat = new THREE.ShaderMaterial({
     uniforms: funnelUniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: `
@@ -2403,7 +2501,7 @@ function createRenderer(THREE, canvas, opts) {
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `
-      uniform float uTime; uniform vec3 uColor; uniform vec3 uCore; uniform float uAlpha; uniform vec3 uSky; uniform vec2 uFog;
+      uniform float uSkin; uniform float uTime; uniform vec3 uColor; uniform vec3 uCore; uniform float uAlpha; uniform vec3 uSky; uniform vec2 uFog;
       varying float vY; varying vec2 vRing; varying float vFacing; varying float vFogDepth;
       void main(){
         float vA = atan(vRing.y,vRing.x); // interpolate direction, not the angle across its wrap seam
@@ -2431,6 +2529,24 @@ function createRenderer(THREE, canvas, opts) {
         float base = smoothstep(0.0, 0.06, vY);
         vec3 col = mix(uCore, uColor, 0.29 + 0.47 * billow + 0.18 * vY);
         col = mix(col, vec3(0.93, 0.98, 1.0), 0.47 * dust + 0.09 * rim + 0.15 * crest);
+        // Distinct patterns on the rotating funnel, without another particle pass.
+        if (uSkin > .5) {
+          float twist = spin * 3. + 17. * vY;
+          if (uSkin < 1.5) {
+            float flame = smoothstep(.15,.96,sin(twist + 1.3*sin(spin*5.+vY*11.)));
+            col += vec3(1.2,.39,.024)*flame*(1.-vY*.8);
+          } else if (uSkin < 2.5) {
+            float zig = abs(fract(vY*7.)-.5)*3.;
+            col += vec3(.67,1.25,1.65)*smoothstep(.91,.995,cos(spin*3.+zig+vY*4.));
+          } else if (uSkin < 3.5) {
+            col += vec3(.22,.48,.66)*step(.25,sin(twist)*cos(spin*3.-17.*vY));
+          } else if (uSkin < 4.5) {
+            col += vec3(1.4,.85,.17)*smoothstep(.4,.98,sin(twist*2.));
+          } else {
+            float stars = smoothstep(.94,.995,cos(spin*18.+sin(vY*31.))*cos(vY*68.));
+            col = mix(col,vec3(.06,.01,.23),.55)+vec3(.55,.14,.91)*dust+vec3(2.)*stars;
+          }
+        }
         float f = clamp((vFogDepth - uFog.x) / (uFog.y - uFog.x), 0.0, 1.0);
         col = mix(col, uSky, f);
         float silhouette = smoothstep(0.0,0.28,vFacing);
@@ -2731,6 +2847,8 @@ function createRenderer(THREE, canvas, opts) {
   const dustColor = new THREE.Color(0xa99c8a), tmpC = new THREE.Color();
   function setColor(colorId) {
     const hex = (T.COLORS[colorId] !== undefined) ? T.COLORS[colorId] : T.COLORS.blue;
+    const effect = ['Classic','Fire','Electric','Ice','Gold','Galaxy'].indexOf(colorId?.split('-')[1]);
+    funnelUniforms.uSkin.value = coreMat.uniforms.uSkin.value = Math.max(0,effect);
     tmpC.setHex(hex);
     funnelUniforms.uColor.value.copy(tmpC);
     funnelUniforms.uCore.value.copy(tmpC).multiplyScalar(0.20);
@@ -3669,6 +3787,184 @@ function openBook({ pages, unlocked, selected, onSelect, onClose }) {
   const current = pageButtons[firstPage];
   navigation.scrollLeft = current.offsetLeft - (navigation.clientWidth - current.offsetWidth) / 2;
 }
+// Use the local calendar so retries in the same town have the same layout all day.
+function rushDay(date = new Date()) {
+  return date.getFullYear()*10000 + (date.getMonth()+1)*100 + date.getDate();
+}
+function beginRush(G, day) {
+  G.rush = { day, bonus:false, target: [12,16,20][day%3] };
+  G.levelLimit = 60;
+  // Start at F1 so a player can immediately sweep up street furniture.
+  G.power = Math.max(1.55, G.stageDef.thresholds()[0]);
+  G.tier = 2;
+}
+const COMBO_WINDOW = 3;
+function scorePickup(G, o) {
+  if (G.lastInputTick < 0 || G.timedOut || G.won) return;
+  G.comboCount = G.levelT < G.comboUntil ? G.comboCount+1 : 1;
+  G.comboUntil = G.levelT + COMBO_WINDOW;
+  G.bestChain = Math.max(G.bestChain, G.comboCount);
+  G.multiplier = Math.min(5, 1 + Math.floor(G.comboCount / 5));
+  G.points += 10 * o.type.tier * G.multiplier;
+  G.hits++;
+  if (!G.rush) return;
+  if (!G.rush.bonus && G.hits >= G.rush.target) {
+    G.rush.bonus = true;
+    G.levelLimit += 8;
+    G.emit('rushBonus', {});
+  }
+  // A combo gust pulls at most three extra nearby objects through normal physics.
+  if (G.comboCount % 5 || !G.finger.down) return;
+  const radius = G.funnelR()*4;
+  const nearby = G.nearby(G.pos.x,G.pos.z,radius,[]);
+  let pulled = 0;
+  for (const other of nearby) {
+    if (other.state !== 0 || other.size > G.power) continue;
+    const d = Math.hypot(other.x-G.pos.x,other.z-G.pos.z);
+    if (d > radius) continue;
+    beginAbsorb(G,other,d);
+    if (++pulled === 3) break;
+  }
+}
+function createSkins(readStore, writeStore) {
+  const key = 'twisty-skins-v1';
+  const buildings = new Set('shed house bighouse barn silo church elevator gingerhouse igloo icecastle castle tower'.split(' '));
+  const planets = new Set([...SOLAR_ORBITS.map(body => body.id), 'pluto', 'gasdwarf', 'giant', 'g_rogue', 'g_iceworld']);
+  const worlds = [null, ...TUNING.THEME_ORDER, 'all'];
+  let saved;
+  try { saved = JSON.parse(readStore(key, '{}')); } catch { /* damaged save */ }
+  const count = (value, max) => Number.isSafeInteger(value) && value > 0 ? Math.min(value, max) : 0;
+  // Each unlocked destination proves completion of the preceding campaign.
+  const prior = count(Number(readStore('twisty-loop-v1', '0')), worlds.length);
+  const state = {
+    buildings: count(saved?.buildings, 100), planets: count(saved?.planets, 100),
+    combo: count(saved?.combo, 25),
+    wins: worlds.filter((theme, i) => i < prior || (Array.isArray(saved?.wins) && saved.wins.includes(theme))),
+    selected: 'Classic'
+  };
+  const choices = [
+    ['Classic', '🌪️', '#b2e9de', 'Original colors', () => 1, 1],
+    ['Fire', '🔥', '#ff5400', 'Buildings', () => state.buildings, 100],
+    ['Electric', '⚡', '#00caff', 'Best combo', () => state.combo, 25],
+    ['Ice', '❄️', '#d9ffff', 'Finish Snow Town', () => Number(state.wins.includes('snow')), 1],
+    ['Gold', '🏆', '#ffca12', 'Towns finished', () => state.wins.length, worlds.length],
+    ['Galaxy', '🌌', '#bf26ff', 'Planets', () => state.planets, 100]
+  ];
+  const list = () => choices.map(([name, icon, color, goal, progress, total]) => ({
+    name, icon, color, goal, value: progress(), total, unlocked: progress() === total
+  }));
+  if (list().some(item => item.name === saved?.selected && item.unlocked)) state.selected = saved.selected;
+  const earned = new Set(list().filter(item => item.unlocked).map(item => item.name));
+  const save = () => {
+    writeStore(key, JSON.stringify(state));
+    const unlocked = list().filter(item => item.unlocked && !earned.has(item.name));
+    for (const item of unlocked) earned.add(item.name);
+    return unlocked.map(item => item.name);
+  };
+  function pickup(G, o, combo) {
+    const best = Math.max(state.combo, count(combo, 25));
+    const building = buildings.has(o.type.id) && state.buildings < 100;
+    const planet = planets.has(o.type.id) && state.planets < 100;
+    if (!building && !planet && best === state.combo) return;
+    state.combo = best;
+    if (building) state.buildings++;
+    if (planet) state.planets++;
+    return save();
+  }
+  function completed(theme) {
+    if (!worlds.includes(theme) || state.wins.includes(theme)) return;
+    state.wins.push(theme);
+    return save();
+  }
+  let current, renderer, open;
+  function apply(G, R) {
+    current = G;
+    renderer = R;
+    if (state.selected === 'Classic') return R.setColor(G.colorId);
+    const tint = parseInt(list().find(item => item.name === state.selected).color.slice(1), 16);
+    const base = TUNING.COLORS[G.colorId];
+    // Keep the tapped start color as a quarter of the final shade.
+    const channel = shift => Math.round((3 * ((tint >> shift) & 255) + ((base >> shift) & 255)) / 4);
+    const id = 'skin-' + state.selected + '-' + G.colorId;
+    TUNING.COLORS[id] = channel(16) << 16 | channel(8) << 8 | channel(0);
+    R.setColor(id);
+  }
+  function select(name) {
+    if (!list().some(item => item.name === name && item.unlocked)) return false;
+    state.selected = name;
+    save();
+    if (renderer) apply(current, renderer);
+    if (open) updateLabel();
+    return true;
+  }
+  function updateLabel() {
+    const item = list().find(entry => entry.name === state.selected);
+    open.textContent = item.icon + ' ' + (item.name === 'Classic' ? 'Skins' : item.name) + ' ›';
+    open.setAttribute('aria-label', 'Tornado skins, ' + item.name + ' selected');
+  }
+  function browse() {
+    const dialog = document.createElement('dialog');
+    dialog.id = 'skin-picker';
+    dialog.setAttribute('aria-labelledby', 'skin-heading');
+    dialog.innerHTML = '<header><strong id="skin-heading">Tornado skins</strong><button type="button" class="book-link">Done</button></header>' +
+      '<p>Choose a skin, then tap a color to mix your shade and play.</p><section></section>';
+    dialog.querySelector('button').onclick = () => dialog.close();
+    for (const item of list()) {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.disabled = !item.unlocked;
+      card.style.setProperty('--accent', item.color);
+      card.setAttribute('aria-pressed', String(state.selected === item.name));
+      const detail = state.selected === item.name ? '✓ Selected' : item.unlocked ? 'Choose' :
+        item.goal + (item.total > 1 ? ' · ' + item.value + '/' + item.total : '');
+      card.innerHTML = '<span aria-hidden="true">' + item.icon + '</span>' + item.name + '<small>' + detail + '</small>';
+      if (!item.unlocked) {
+        const bar = document.createElement('progress');
+        bar.max = item.total;
+        bar.value = item.value;
+        bar.setAttribute('aria-label', item.goal);
+        card.append(bar);
+      }
+      card.onclick = () => { if (select(item.name)) dialog.close(); };
+      dialog.querySelector('section').append(card);
+    }
+    dialog.addEventListener('touchmove', event => event.stopPropagation());
+    dialog.onclose = () => { dialog.remove(); open.focus(); };
+    document.body.append(dialog);
+    dialog.showModal();
+  }
+  if (typeof document !== 'undefined') {
+    const style = document.createElement('style');
+    style.textContent = `
+      #skins-open { padding:6px 10px; white-space:nowrap; }
+      #skin-picker { width:min(430px,88vw); max-height:80vh; max-height:80dvh; padding:0 14px 14px;
+        overflow:auto; touch-action:pan-y; border:1px solid #86bcb9; border-radius:24px; background:#092234; color:#fff8e7; }
+      #skin-picker::backdrop { background:#03121dcc; }
+      #skin-picker header { display:flex; align-items:center; justify-content:space-between; position:sticky;
+        top:0; padding:10px 0; background:#092234; font-size:21px; z-index:1; }
+      #skin-picker p { margin:0 0 12px; font:15px/1.35 system-ui; color:#cde7ee; }
+      #skin-picker section { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+      #skin-picker section button { display:grid; justify-items:center; align-content:center; gap:5px;
+        border:2px solid #ffffff24; background:radial-gradient(ellipse at top,#ffffff19,transparent),#123246;
+        border-radius:18px; padding:10px 3px; color:#fff8e7; font:bold 17px system-ui; cursor:pointer; }
+      #skin-picker section button:disabled { opacity:1; cursor:default; }
+      #skin-picker section button[aria-pressed=true] { border-color:var(--accent); background:#20505b; }
+      #skin-picker button:focus-visible { outline:3px solid #ffd447; outline-offset:2px; }
+      #skin-picker span { font-size:30px; text-shadow:0 0 14px var(--accent); }
+      #skin-picker small { font:600 13px system-ui; color:#dbf6ff; }
+      #skin-picker progress { width:82%; height:7px; accent-color:var(--accent); }`;
+    document.head.append(style);
+    open = document.createElement('button');
+    open.id = 'skins-open';
+    open.type = 'button';
+    open.className = 'book-link';
+    open.setAttribute('aria-haspopup', 'dialog');
+    open.onclick = browse;
+    updateLabel();
+    document.getElementById('start-tools').append(open);
+  }
+  return { apply, pickup, completed, select, list };
+}
 // =====================================================================================================
 // APP: wires input, loop, renderer, audio, and the self-test harness.
 // =====================================================================================================
@@ -3692,7 +3988,7 @@ function boot() {
     screenToGround(camState(), sx, sy, app.R.width, app.R.height, groundPt);
     const wasDown = G.finger.down;
     G.finger.down = true; G.finger.x = groundPt.x; G.finger.z = groundPt.z;
-    G.lastInputTick = G.tick; if (!wasDown) { G.lastResponseTick = -1; G.bestDF = Infinity; if (!app.simMode && app.running) window.TwistyMetrics?.start(G.stage,G.tier); }
+    G.lastInputTick = G.tick; if (!wasDown) { G.lastResponseTick = -1; G.bestDF = Infinity; if (!app.simMode && app.running && !G.rush) window.TwistyMetrics?.start(G.stage,G.tier); }
   }
   function lift() { if (app.G) app.G.finger.down = false; }
 
@@ -3701,6 +3997,7 @@ function boot() {
     if (app.R) app.R.reset();
     const theme = (stageId || 'town') !== 'town' ? null : opts.theme !== undefined ? opts.theme : themeForLoop(app.loop);
     app.G = createGame(seed, stageId || 'town', app.colorId, app.timerMode, theme);
+    if (opts.rushDay) beginRush(app.G,opts.rushDay);
     app.postWinSeconds = 0;
     app.arriving = !!opts.arriving;
     const stageIndex = LEVEL_NAMES.findIndex(([id]) => id === app.G.stage);
@@ -3715,7 +4012,8 @@ function boot() {
     app.R.setEnvironment(app.G.stage, app.G.stageDef.env);
     app.R.setTheme(app.G.theme);
     app.R.buildObjects(app.G.objs, app.G.stageDef.types);
-    app.R.setColor(app.colorId);
+    if (app.simMode) app.R.setColor(app.colorId);
+    else skins.apply(app.G,app.R);
     const wasTornado = app.R.form === 'tornado';
     app.R.setForm(app.G.stageDef.form);
     if (wasTornado && app.G.stageDef.form === 'blackhole') app.G.slowmo = TUNING.SLOWMO_S * 1.5; // the collapse into a black hole gets a beat
@@ -3730,9 +4028,9 @@ function boot() {
       app.starterPickup = town.objs.find(o => o.starterPickup);
       town.listeners.push(e => {
         if (e.kind === 'supersize') clearPickupGuide();
-        if (e.kind === 'absorb' && app.starterPickup && town.lastInputTick >= 0) {
+        if ((e.kind === 'absorb' || (town.rush && e.kind === 'dust')) && app.starterPickup && town.lastInputTick >= 0) {
           clearPickupGuide();
-          showToast('Nice! Keep collecting to grow.');
+          showToast(town.rush ? 'Keep sweeping for a combo!' : 'Nice! Keep collecting to grow.');
         }
       });
     }
@@ -3745,6 +4043,7 @@ function boot() {
   function nextStage() {
     const G = app.G; if (!G || !G.stageDef.next) return false;
     if (G.stageDef.last && !app.simMode) {
+      if (app.steeredTown) announceSkins(skins.completed(themeForLoop(app.loop)));
       app.finishedWorld = app.loop;
       app.finishedFinds = runFinds;
       app.loop = Math.min(lastWorld, app.loop + 1);
@@ -3764,6 +4063,20 @@ function boot() {
   const writeStore = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private mode: skip */ } };
   // The 1.0 loop counter remains the high water mark. Choosing an earlier world
   // only changes the next run, never the set of worlds the player has earned.
+  const skins = createSkins(readStore,writeStore);
+  let rewards = [];
+  function announceSkins(names) {
+    if (!names?.length) return;
+    rewards.push(...names);
+    if (!app.finale) { showToast(names.join(' + ') + ' unlocked!'); app.audio.chime(); }
+  }
+  const rushPick = document.getElementById('rush-pick');
+  const rushResults = document.getElementById('rush-results');
+  const rushKey = 'twisty-rush-v1';
+  let records;
+  try { records = JSON.parse(readStore(rushKey,'[]')); } catch { records = []; }
+  if (!Array.isArray(records)) records = [];
+  const rushBest = () => Number.isSafeInteger(records[app.loop]) ? records[app.loop] : 0;
   const BOOK_KEY = 'twisty-book-v1';
   const lastWorld = Discoveries.space - 1;
   app.unlocked = Math.min(lastWorld, Math.max(0, parseInt(readStore(LOOP_KEY, '0'), 10) || 0));
@@ -3798,7 +4111,7 @@ function boot() {
   function watchDiscoveries(game) {
     const town = game.stage === 'town';
     const page = town ? app.loop : Discoveries.space;
-    if (town) runFinds = 0;
+    if (town) { runFinds = 0; app.steeredTown = false; }
     function showGoal() {
       const goals = Discoveries.goals(book, page);
       const goal = goals.find(g => !g.done && game.stageDef.byId[g.id]);
@@ -3808,9 +4121,13 @@ function boot() {
     showGoal();
     game.listeners.push(event => {
       if (app.simMode || !app.running || app.resultsOpen || app.finale || game.lastInputTick < 0) return;
+      if (event.kind === 'rushBonus') { showToast('Daily goal! +8 seconds'); app.audio.chime(); }
       if (event.kind !== 'absorb' && event.kind !== 'dust') return;
       const id = game.objs[event.id].type.id;
       if (game.timedOut && id === game.goalId) return;
+      if (town) app.steeredTown = true;
+      announceSkins(skins.pickup(game,game.objs[event.id],game.comboCount));
+      window.TwistyMetrics?.rush?.('combo',game.stage,game.tier,game.comboCount);
       const first = !book[page][id];
       if (!Discoveries.collect(book, page, id)) return;
       if (first) runFinds++;
@@ -3841,14 +4158,24 @@ function boot() {
   }
   const timerPick = document.getElementById('timer-pick');
   function syncTimerPick() {
-    for (const b of timerPick.querySelectorAll('[data-timer]')) b.setAttribute('aria-pressed', String(b.dataset.timer === app.timerMode));
+    for (const b of timerPick.querySelectorAll('[data-timer]')) b.setAttribute('aria-pressed', String(!app.rushing && b.dataset.timer === app.timerMode));
+    rushPick.setAttribute('aria-pressed',String(!!app.rushing));
+    startEl.classList.toggle('rushing',!!app.rushing);
+    startEl.querySelector('.start-instruction').textContent = app.rushing ? 'Destruction Rush · Pick a color' : 'Pick a color to play';
+    if (app.rushing) {
+      readout('timer-summary','60 seconds · Chain pickups for up to 5× points');
+      return;
+    }
     const T = TUNING, { town, space } = T.LEVEL_TIMERS[app.timerMode];
     const seconds = town + 3 * space + 4 * T.LEVEL_FINISH_GRACE_S +
       3 * T.LEVEL_CELEBRATION_S + T.LAST_LEVEL_CELEBRATION_S +
       T.FINALE_ZOOM_S + T.FINALE_DARK_S + T.FINALE_FLASH_S;
     readout('timer-summary', 'Up to ' + Math.ceil(seconds / 60) + ' min for the full run');
   }
-  timerPick.addEventListener('click', e => { const b = e.target.closest('[data-timer]'); if (!b || app.simMode) return; app.timerMode = b.getAttribute('data-timer'); writeStore(TIMER_KEY, app.timerMode); syncTimerPick(); });
+  rushPick.addEventListener('click', () => {
+    if (!app.simMode) { app.rushing = !app.rushing; syncTimerPick(); }
+  });
+  timerPick.addEventListener('click', e => { const b = e.target.closest('[data-timer]'); if (!b || app.simMode) return; app.rushing = false; app.timerMode = b.getAttribute('data-timer'); writeStore(TIMER_KEY, app.timerMode); syncTimerPick(); });
   syncTimerPick();
   app.resultsOpen=false;app.completedRun=null;
   const hud=document.getElementById('run-hud'),results=document.getElementById('results');
@@ -3856,6 +4183,19 @@ function boot() {
   function updateRunHud() {
     hud.classList.toggle('hidden',!app.running||app.resultsOpen||!!app.finale||!!app.G.overview);
     const s=summarizeRun(app.run),town=app.G.stage==='town';
+    const G = app.G;
+    hud.classList.toggle('rushing',!!G.rush);
+    document.getElementById('rush-hud').hidden = !G.rush;
+    if (G.rush) {
+      readout('rush-score', G.points.toLocaleString() + ' pts');
+      readout('rush-mission', G.rush.bonus ? '✓ Daily goal · +8s' : 'Sweep up ' + G.hits + '/' + G.rush.target + ' for +8s');
+    }
+    const chain = document.getElementById('chain');
+    chain.hidden = G.comboCount < 2;
+    if (!chain.hidden) {
+      readout('chain-label', G.comboCount + ' combo' + (G.rush ? ' · ' + G.multiplier + '× points' : ''));
+      chain.lastElementChild.style.transform = 'scaleX(' + Math.min(1,(G.comboUntil-G.levelT)/COMBO_WINDOW) + ')';
+    }
     const strength = app.G.tier - 1;
     readout('hud-form', town ? (strength ? 'F' + strength + ' tornado' : 'Dust devil') : 'Black hole');
     hud.classList.toggle('f5', town && strength === 5);
@@ -3871,7 +4211,7 @@ function boot() {
     const G = app.G, T = TUNING, left = Math.max(0, G.levelLimit - G.levelT);
     const live = app.running && !app.resultsOpen && !app.finale && !G.overview;
     readout('hud-left', G.won ? 'done' : formatDuration(Math.ceil(left - 1e-9)));
-    const best = bestFor(G.timerMode, G.stage); readout('hud-best', best === null ? '–' : formatDuration(best));
+    const best = bestFor(G.timerMode, G.stage); readout('hud-best', G.rush ? rushBest().toLocaleString() : best === null ? '–' : formatDuration(best));
     hudClock.classList.toggle('low', !G.won && left <= T.SUPER_SIZE_AT_S);
     const showCd = live && !G.won && left <= T.SUPER_SIZE_AT_S;
     countdownEl.classList.toggle('hidden', !showCd);
@@ -3898,6 +4238,35 @@ function boot() {
     }
     arrowEl.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${deg.toFixed(1)}deg)`;
   }
+  function finishRush(G) {
+    app.resultsOpen = true;
+    releaseInput();
+    window.TwistyMetrics?.rush?.('complete',G.stage,G.tier);
+    syncPause();
+    clearPickupGuide();
+    pauseButton.classList.add('hidden');
+    const previous = rushBest();
+    if (G.points > previous) {
+      records[app.loop] = G.points;
+      writeStore(rushKey,JSON.stringify(records));
+    }
+    readout('rush-title',G.points > previous ? 'New town record!' : 'Time’s up!');
+    readout('rush-final',G.points.toLocaleString());
+    readout('rush-record',Discoveries.worlds[app.loop].name + ' best · ' + rushBest().toLocaleString());
+    readout('rush-earned',rewards.length ? 'Unlocked · ' + rewards.join(' + ') : 'Chain 5 pickups to double your points');
+    readout('rush-stats',G.hits+' swept up · Best combo '+G.bestChain+(G.rush.bonus?' · +8s earned':''));
+    updateRunHud();
+    toastEl.classList.add('hidden');
+    rushResults.showModal();
+    document.getElementById('rush-again').focus();
+  }
+  rushResults.addEventListener('cancel', e => e.preventDefault());
+  document.getElementById('rush-again').addEventListener('click', () => {
+    if (!rushResults.open) return;
+    window.TwistyMetrics?.rush?.('replay',app.G.stage,app.G.tier);
+    rushResults.close();
+    startLive();
+  });
   function showResults() {
     const s=app.completedRun;app.resultsOpen=true;syncPause();
     if (!app.simMode) window.TwistyMetrics?.results('universe',6);
@@ -3905,7 +4274,7 @@ function boot() {
     const earned = Discoveries.goals(book, app.finishedWorld).filter(goal => goal.done).length;
     const found = app.finishedFinds;
     readout('run-discoveries', 'Collection book · ' + found + (found === 1 ? ' new find' : ' new finds') +
-      ' · ' + earned + '/3 goals in ' + Discoveries.worlds[app.finishedWorld].name);
+      ' · ' + earned + '/3 goals in ' + Discoveries.worlds[app.finishedWorld].name + (rewards.length ? ' · Unlocked ' + rewards.join(' + ') : ''));
     fillLevelTable(app.completedLevels||{});
     // The biggest black hole pulls you in on Long.
     document.getElementById('results-title').textContent = app.completedSwallowed ? 'Swallowed by the black hole!' : 'What a whirlwind!';
@@ -3991,6 +4360,7 @@ function boot() {
     if (complete) { const prev = bestFor(mode, 'run'), nb = clean && (prev === null || total < prev - 1e-6); if (nb) setBest(mode, 'run', total); row('Whole run', formatDuration(total), nb ? formatDuration(total) + ' ★' : prev === null ? '–' : formatDuration(prev), nb); }
   }
   document.getElementById('play-again').addEventListener('click',()=>{
+    rewards = [];
     setTimeout(() => showWorldCard(app.G.theme), 250);
     pauseButton.classList.remove('hidden');
     if (!app.simMode) window.TwistyMetrics?.replay(app.G.stage,app.G.tier);
@@ -4073,7 +4443,7 @@ function boot() {
   const pauseButton = document.getElementById('web-pause');
   const pauseMenu = document.getElementById('pause-menu');
   const gamePaused = () => pauseMenu.open;
-  const returnToStart = () => location.reload();
+  const returnToStart = () => { if (app.G?.rush) window.TwistyMetrics?.rush?.('exit'); location.reload(); };
   function pauseGame() {
     if (!app.running || app.resultsOpen || app.finale || gamePaused()) return;
     pauseMenu.showModal();
@@ -4101,6 +4471,7 @@ function boot() {
     app.audio.setPaused(document.hidden || app.contextLost || app.resultsOpen || gamePaused());
   }
   document.addEventListener('visibilitychange', syncPause);
+  document.getElementById('rush-home').addEventListener('click',returnToStart);
   document.getElementById('results-home').addEventListener('click', returnToStart);
 
   // ---- WebGL context loss ----
@@ -4128,7 +4499,7 @@ function boot() {
     app.raf = requestAnimationFrame(frame);
     if (app.contextLost || document.hidden || app.resultsOpen || gamePaused()) { app.last = now; app.acc = 0; return; }
     const G = app.G;
-    const activeSeconds=Math.max(0,(now-app.last)/1000);
+    const activeSeconds=Math.min(G.rush ? Math.max(0,G.levelLimit-G.levelT) : Infinity, Math.max(0,(now-app.last)/1000));
     let elapsed = Math.min(0.1, activeSeconds); app.last = now;
     adaptQuality(activeSeconds);
     if(G.overview){updateOrbits(G,elapsed);app.R.update(G,elapsed);app.R.render();updateRunHud();return;}
@@ -4136,6 +4507,7 @@ function boot() {
     if(!app.finale){
       if (G.won) app.postWinSeconds += activeSeconds;
       advanceLevelClock(G, activeSeconds);
+      if (G.rush && G.timedOut) { finishRush(G); return; }
       app.acc += elapsed;
       let n = 0;
       while (app.acc >= DT && n < 4) { stepGame(G, 0); app.acc -= DT; n++; }
@@ -4160,9 +4532,16 @@ function boot() {
     updatePickupGuide();
   }
   function startLive() {
+    rewards = [];
+    toastEl.classList.add('hidden');
     app.resultsOpen=false;app.completedRun=null;results.classList.add('hidden');
     app.finale = null; setFade(0, false); if (app.R) app.R.setFinale(0);
-    try { if (!app.G || app.G.won || app.G.stage !== 'town' || app.G.colorId !== app.colorId || app.G.timerMode !== app.timerMode || app.G.theme !== themeForLoop(app.loop)) { newGame((Date.now() % 100000) | 0, {}); app.winShown = false; } }
+    try {
+      if (app.rushing) {
+        const day = rushDay();
+        newGame(day, {rushDay:day});
+        window.TwistyMetrics?.rush?.('start',app.G.stage,app.G.tier);
+      } else if (!app.G || app.G.won || app.G.stage !== 'town' || app.G.colorId !== app.colorId || app.G.timerMode !== app.timerMode || app.G.theme !== themeForLoop(app.loop)) { newGame((Date.now() % 100000) | 0, {}); app.winShown = false; } }
     catch (e) { console.error('start failed', e); showFailure('This viewer could not start 3D graphics (' + String(e && e.message || e).slice(0, 80) + ').'); return; }
     startEl.classList.add('hidden');
     pauseButton.classList.remove('hidden');
@@ -4176,8 +4555,8 @@ function boot() {
   }
   // Start = pick a color. Five discs; tapping one is the single start tap.
   function pickFrom(e) { const d = e.target && e.target.closest ? e.target.closest('[data-color]') : null; if (d) app.colorId = d.getAttribute('data-color'); return !!d; }
-  startEl.addEventListener('touchend', e => { if (e.target.closest('#metrics-parent,#timer-pick,#world-book')) return; e.preventDefault(); if (app.simMode || !pickFrom(e)) return; startLive(); }, touchOpts);
-  startEl.addEventListener('click', e => { if (e.target.closest('#metrics-parent,#timer-pick,#world-book') || app.simMode || !pickFrom(e)) return; startLive(); });
+  startEl.addEventListener('touchend', e => { if (e.target.closest('#metrics-parent,#timer-pick,#world-book,#skins-open')) return; e.preventDefault(); if (app.simMode || !pickFrom(e)) return; startLive(); }, touchOpts);
+  startEl.addEventListener('click', e => { if (e.target.closest('#metrics-parent,#timer-pick,#world-book,#skins-open') || app.simMode || !pickFrom(e)) return; startLive(); });
   window.TwistyMetrics?.initUI();
 
   // First paint (scene visible behind the start disc). If 3D cannot start here, say so instead of a dead disc.
@@ -4384,7 +4763,7 @@ function boot() {
   window.__TUNING = TUNING;
 }
 
-return { boot, TUNING, TYPES, GRAPHICS, makeGeometryBuilders, roundedBoxGeometry, generateWorld, createGame, stepGame, screenToGround, createRunStats, advanceRunTime, summarizeRun, formatDuration, formatPercent, finishAbsorb, checkTierUps, startSuperSize, timeUp, themeForLoop, themeInfo, themeScatter };
+return { boot, beginRush, rushDay, TUNING, TYPES, GRAPHICS, makeGeometryBuilders, roundedBoxGeometry, generateWorld, createGame, stepGame, screenToGround, createRunStats, advanceRunTime, summarizeRun, formatDuration, formatPercent, finishAbsorb, checkTierUps, startSuperSize, timeUp, themeForLoop, themeInfo, themeScatter };
 })();
 
 </script>

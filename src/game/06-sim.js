@@ -33,6 +33,7 @@ function createGame(seed, stageId, colorId, timerMode, theme) {
     hitstop: 0, slowmo: 0, timeScale: 1, fovPunch: 0, shake: 0, shakeSeed: 0,
     camDist: 0, camDistTarget: 0, camPitch: TUNING.CAM_PITCH, focus: { x: 0, z: 0 }, camPos: { x: 0, y: 0, z: 0 },
     events: [],                                // {t, kind, size, tier, id}
+    points: 0, hits: 0, comboCount: 0, comboUntil: 0, bestChain: 0, multiplier: 1,
     absorbCount: 0, tierUps: 0, won: false, winT: null, firstAbsorbOfTier: {},
     timerMode: Object.hasOwn(TUNING.LEVEL_TIMERS, timerMode) ? timerMode : TUNING.LEVEL_TIMER_DEFAULT, levelT: 0, levelLimit: 0, levelWinT: null,
     superSized: false, superT: 0, superFrom: 0, superTo: 0, timedOut: false,
@@ -90,6 +91,12 @@ function updateOrbits(G, dt) {
 function advanceLevelClock(G, seconds) {
   if (G.won) return;
   G.levelT += seconds;
+  if (G.levelT >= G.comboUntil) { G.comboCount = 0; G.multiplier = 1; }
+  if (G.rush) {
+    G.levelT = Math.min(G.levelT, G.levelLimit);
+    G.timedOut = G.levelT >= G.levelLimit;
+    return;
+  }
   const left = G.levelLimit - G.levelT;
   if (!G.superSized && left <= TUNING.SUPER_SIZE_AT_S + 1e-9) startSuperSize(G);
   if (!G.timedOut && left <= 1e-9) timeUp(G);
@@ -107,6 +114,7 @@ function stepGame(G, clockSeconds = DT) {
   G.tick++;
   const T = TUNING;
   if (clockSeconds) advanceLevelClock(G, clockSeconds);
+  if (G.rush && G.timedOut) return;
   if (G.swallowT > 0) stepSwallow(G, DT); // hitstop and slow-mo cannot stretch the pull-in
   if (G.superT > 0) {
     G.superT = Math.max(0, G.superT - DT);
@@ -264,6 +272,7 @@ function finishAbsorb(G, o) {
   if(o.state===2)return; // Count every consumed object exactly once, including non-growing dust.
   o.state = 2;
   G.massStats.consumedMass+=objectMass(o);
+  scorePickup(G, o);
   const T = TUNING;
   const frac = clamp(o.size / G.power, 0, 1);
   const tierOfObj = o.type.tier;
@@ -278,7 +287,7 @@ function finishAbsorb(G, o) {
   if (!G.firstAbsorbOfTier[tierOfObj]) { G.firstAbsorbOfTier[tierOfObj] = true; firstOfTier = true; if (tierOfObj > 1) G.slowmo = T.SLOWMO_S; }
   G.emit('absorb', { size: o.size, tier: tierOfObj, id: o.id, frac, conversion, firstOfTier, x: o.x, z: o.z });
   checkTierUps(G);
-  if (o.type.id === G.goalId && !G.won) { G.won = true; G.winT = G.time; G.levelWinT = G.levelT; G.slowmo = T.SLOWMO_S * 2; G.emit('win', { t: G.time, stage: G.stage, final: !!G.stageDef.last, levelT: G.levelT, timedOut: G.timedOut }); }
+  if (!G.rush && o.type.id === G.goalId && !G.won) { G.won = true; G.winT = G.time; G.levelWinT = G.levelT; G.slowmo = T.SLOWMO_S * 2; G.emit('win', { t: G.time, stage: G.stage, final: !!G.stageDef.last, levelT: G.levelT, timedOut: G.timedOut }); }
   void prevPower;
 }
 

@@ -5,7 +5,7 @@ import CryptoKit
 final class GameViewController: UIViewController, WKNavigationDelegate, WKScriptMessageHandler {
     private static let saveKeys = [
         "twisty-timer-v1", "twisty-best-v1", "twisty-loop-v1", "twisty-mute-v1",
-        "twisty-book-v1"
+        "twisty-book-v1", "twisty-skins-v1", "twisty-rush-v1"
     ]
     private static let messageName = "twisty"
     private static let metricsMessage = "twistyMetrics"
@@ -205,7 +205,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKScript
         let notice = UIAlertController(
             title: "Privacy",
             message: available
-                ? "Private adult test build: optional play metrics share active playtime, reached levels, challenges, replays, build version and temporary run IDs with Twisty’s developer. No name, account, advertising ID or location is requested. Raw events are removed after 14 days and aggregate counts after 90 days. Sharing is \(metricsOptedIn ? "on" : "off"). Participation is optional. You can stop sharing here at any time. The game works offline."
+                ? "Private adult test build: optional play metrics share active playtime, reached levels, combo milestones, challenges, Rush rounds, replays, build version and temporary run IDs with Twisty’s developer. No name, account, advertising ID or location is requested. Raw events are removed after 14 days and aggregate counts after 90 days. Sharing is \(metricsOptedIn ? "on" : "off"). Participation is optional. You can stop sharing here at any time. The game works offline."
                 : "Twisty’s Tornado works offline. Analytics sharing is unavailable in this build. Your saved settings and collection book stay on this device.",
             preferredStyle: .alert
         )

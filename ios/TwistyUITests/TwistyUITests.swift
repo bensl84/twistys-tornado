@@ -2,6 +2,37 @@ import XCTest
 
 final class TwistyUITests: XCTestCase {
     @MainActor
+    func testRushAndSkins() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        let skins = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH[c] %@", "Tornado skins")).firstMatch
+        XCTAssertTrue(skins.waitForExistence(timeout: 35))
+        skins.tap()
+        let done = app.buttons["Done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 8))
+        screenshot("Tornado skins", app)
+        done.tap()
+        let rush = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH[c] %@", "Destruction Rush")).firstMatch
+        XCTAssertTrue(rush.waitForExistence(timeout: 8))
+        rush.tap()
+        app.buttons["Start with a blue tornado"].tap()
+        XCTAssertTrue(app.buttons["Pause game"].waitForExistence(timeout: 15))
+        let center = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
+        center.press(forDuration: 0.15, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.70, dy: 0.5)))
+        screenshot("Destruction Rush", app)
+        Thread.sleep(forTimeInterval: 59)
+        let retry = app.buttons["Try again"]
+        XCTAssertTrue(retry.waitForExistence(timeout: 35))
+        screenshot("Rush results", app)
+        retry.tap()
+        XCTAssertTrue(app.buttons["Pause game"].waitForExistence(timeout: 15))
+        endActiveRun(app)
+    }
+
+    @MainActor
     func testCollectionBookAndWorldChoice() {
         continueAfterFailure = false
         let app = XCUIApplication()

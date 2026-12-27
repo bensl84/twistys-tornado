@@ -23,8 +23,13 @@ test('actual browser counts first input, finale and actual replay', {timeout:900
   try{
     await Promise.all([new Promise(resolve=>metrics.server.listen(8787,'127.0.0.1',resolve)),new Promise(resolve=>web.listen(8000,'127.0.0.1',resolve))]);
     browser=await playwright.chromium.launch({headless:true,...(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{}),args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
-    const context=await browser.newContext({viewport:{width:1000,height:700}});
+    const context=await browser.newContext({viewport:{width:1000,height:700},deviceScaleFactor:0.5});
     const page=await context.newPage();
+    // Keep the real game loop, input, network and storage, but skip expensive
+    // software GPU draws after boot on each reload of this collector test.
+    await page.addInitScript(()=>window.addEventListener('DOMContentLoaded',()=>{
+      if(window.__app?.R) window.__app.R.render=()=>{};
+    }));
     await page.goto('http://127.0.0.1:8000/');
     await page.waitForFunction(()=>window.__app?.G && window.TwistyMetrics);
     assert.equal(summary(db).recent.starts,0);
@@ -79,6 +84,22 @@ test('actual browser counts first input, finale and actual replay', {timeout:900
     const pending=await page.evaluate(()=>JSON.parse(localStorage.getItem('twisty-metrics-pending-v1')||'[]').map(x=>x.event));
     assert.ok(pending.length<=100,'offline queue stays bounded');
     assert.ok(pending.some(x=>x.type==='run_start'),'queue pressure preserves the run anchor');
+    await context.unroute('**/v1/events');
+    await page.evaluate(()=>TwistyMetrics.setPreference(false));
+    await page.reload();
+    await page.evaluate(()=>TwistyMetrics.setPreference(true));
+    await page.locator('#rush-pick').click();
+    await page.locator('[data-color=blue]').click({force:true});
+    await page.evaluate(()=>{
+      const G=__app.G;
+      document.querySelector('#c').dispatchEvent(new MouseEvent('mousedown',{button:0,buttons:1,clientX:450,clientY:350}));
+      for(const o of G.objs.filter(o=>o.type.id==='leaf').slice(0,25))TornadoGame.finishAbsorb(G,o);
+      G.levelT=G.levelLimit-.01;
+    });
+    await page.locator('#rush-again').click();
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('twisty-metrics-pending-v1')||'[]').length===0);
+    const row=summary(db).daily[0];
+    assert.deepEqual([row.run_start,row.rush_start,row.rush_complete,row.rush_replay,row.rush_combo_25,row.rush_first],[2,2,1,1,1,1]);
     await context.close();
   }finally{
     if(browser)await browser.close();

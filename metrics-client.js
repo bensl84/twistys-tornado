@@ -51,7 +51,7 @@
   function storedPreference(){return read(prefKey)==='yes:'+cfg.noticeVersion;}
   function setPreference(yes){
     if(!validEndpoint)return;
-    if(!yes){enabled=false;inFlight?.abort();clearTimeout(timer);timer=null;queue=[];droppedRunIds.clear();remove(queueKey);remove(prefKey);runId=null;runActive=false;replayPending=false;elapsed=0;return;}
+    if(!yes){rushRun=false;enabled=false;inFlight?.abort();clearTimeout(timer);timer=null;queue=[];droppedRunIds.clear();remove(queueKey);remove(prefKey);runId=null;runActive=false;replayPending=false;elapsed=0;return;}
     if(enabled)return;
     const existed=storedPreference();
     write(prefKey,'yes:'+cfg.noticeVersion);
@@ -82,8 +82,40 @@
     }catch{if(enabled){retry=Math.min(60000,retry*2);schedule(retry);}}
     finally{inFlight=null;flushing=false;if(enabled&&queue.length)schedule();}
   }
+  let rushRun=false,comboPeak=0;
+  function rush(action,stage='town',tier=1,combo=0){
+    if(!enabled)return;
+    if(action==='combo'){
+      if(!runActive||!Number.isSafeInteger(combo)||combo<=comboPeak)return;
+      for(const threshold of [5,10,25]){
+        if(comboPeak<threshold&&combo>=threshold)push('combo_'+threshold,stage,tier);
+      }
+      comboPeak=combo;
+    }else if(action==='start'){
+      if(rushRun&&runActive)return;
+      checkpoint();
+      runActive=false;
+      replayPending=false;
+      start(stage,tier);
+      rushRun=true;
+      push('rush_start',stage,tier);
+    }else if(rushRun){
+      if(action==='complete'&&runActive){
+        push('rush_complete',stage,tier);
+        runActive=false;
+      }else if(action==='replay'&&!runActive){
+        push('rush_replay',stage,tier);
+        runId=null;
+      }else if(action==='exit'){
+        checkpoint();
+        runId=null;
+        runActive=rushRun=false;
+      }
+    }
+  }
   function start(stage='town',tier=1){
     if(!enabled||runActive)return;
+    rushRun=false;comboPeak=0;
     droppedRunIds.clear();
     runId=uuid();runActive=true;first=false;elapsed=0;lastCheckpoint=0;lastStage=stage;lastTier=tier;
     push('run_start',stage,tier);
@@ -93,7 +125,7 @@
   function gameEvent(e,game){
     if(!enabled||!runActive||!e||!game)return;
     lastStage=game.stage;lastTier=game.tier;
-    if(e.kind==='absorb'&&!first){first=true;push('first_absorb',game.stage,game.tier);}
+    if((e.kind==='absorb'||(rushRun&&e.kind==='dust'))&&!first){first=true;push('first_absorb',game.stage,game.tier);}
     else if(e.kind==='tierup')push('tier',game.stage,game.tier);
     else if(e.kind==='stage')push('stage',game.stage,game.tier);
     else if(e.kind==='win')push('goal',game.stage,game.tier);
@@ -129,5 +161,5 @@
     const batch=queue.slice(0,30).map(x=>x.event);
     navigator.sendBeacon(cfg.endpoint,new Blob([JSON.stringify({events:batch})],{type:'application/json'}));
   });
-  window.TwistyMetrics={initUI,start,gameEvent,tick,results,replay,checkpoint,challenge,setPreference,get enabled(){return enabled;}};
+  window.TwistyMetrics={initUI,start,rush,gameEvent,tick,results,replay,checkpoint,challenge,setPreference,get enabled(){return enabled;}};
 })();

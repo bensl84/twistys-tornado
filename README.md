@@ -26,6 +26,16 @@ Current limitations are recorded rather than hidden:
 
 See [the last full audit (v10)](docs/audit.md) for category ratings, evidence, risks, and the documentation ownership map.
 
+## 1.2 playtest
+
+Select **Rush**, then a tornado color. Each town has a daily layout and a separate local best score. Sweep up the daily target for eight extra seconds on the 60-second clock. The tower scores like any other pickup. Only the regular game advances worlds.
+
+Chain pickups less than three seconds apart. In Rush, score 10 points per object tier, increasing the multiplier every five pickups up to 5×. Every fifth consecutive pickup while steering pulls up to three nearby eligible objects into the storm. Pausing freezes the combo. Both modes contribute to the collection and skins.
+
+Open **Skins** to equip Fire (100 buildings), Electric (25 in a row), Ice (finish Snow Town), Gold (finish all seven towns) or Galaxy (100 planets). A skin mixes its pattern with your starting color. Returning players get credit for towns their existing unlocks prove they finished.
+
+Run `npm run playtest` for the local game and private dashboard. Use the session password printed in the terminal. Opt in from the start screen for local testing. The dashboard separates regular runs from Rush starts, first pickups, active time, completions, retries and 5, 10 and 25 pickup chains. Scores and skin choices stay on the device. The public website and App Store build do not send these events.
+
 ## Timer and end-of-run results
 
 A small live display shows time in the current form, total run time and consumed mass percentage. It counts foreground playing time, including slow-motion/hitstop and the short playable stage-win celebration, but excludes the color picker, space overview, background/context-loss time, world rebuilding, finale animation and results screen. It is a stopwatch for the whole run; the separate level clock below is the only countdown.

@@ -354,7 +354,7 @@ function createRenderer(THREE, canvas, opts) {
     const g = new THREE.LatheGeometry(pts, GRAPHICS.funnelSegments);
     return g;
   })();
-  const funnelUniforms = { uTime: { value: 0 }, uLean: { value: new THREE.Vector2(0, 0) }, uSquash: { value: 1 }, uScale: { value: new THREE.Vector2(1, 1) }, uColor: { value: new THREE.Color(0xa99c8a) }, uCore: { value: new THREE.Color(0x6a5f55) }, uAlpha: { value: 0.66 }, uSky: { value: new THREE.Color(0xb8cbdc) }, uFog: { value: new THREE.Vector2(70, 400) }, uSeed: { value: 0 } };
+  const funnelUniforms = { uSkin: { value: 0 }, uTime: { value: 0 }, uLean: { value: new THREE.Vector2(0, 0) }, uSquash: { value: 1 }, uScale: { value: new THREE.Vector2(1, 1) }, uColor: { value: new THREE.Color(0xa99c8a) }, uCore: { value: new THREE.Color(0x6a5f55) }, uAlpha: { value: 0.66 }, uSky: { value: new THREE.Color(0xb8cbdc) }, uFog: { value: new THREE.Vector2(70, 400) }, uSeed: { value: 0 } };
   const funnelMat = new THREE.ShaderMaterial({
     uniforms: funnelUniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: `
@@ -375,7 +375,7 @@ function createRenderer(THREE, canvas, opts) {
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `
-      uniform float uTime; uniform vec3 uColor; uniform vec3 uCore; uniform float uAlpha; uniform vec3 uSky; uniform vec2 uFog;
+      uniform float uSkin; uniform float uTime; uniform vec3 uColor; uniform vec3 uCore; uniform float uAlpha; uniform vec3 uSky; uniform vec2 uFog;
       varying float vY; varying vec2 vRing; varying float vFacing; varying float vFogDepth;
       void main(){
         float vA = atan(vRing.y,vRing.x); // interpolate direction, not the angle across its wrap seam
@@ -403,6 +403,24 @@ function createRenderer(THREE, canvas, opts) {
         float base = smoothstep(0.0, 0.06, vY);
         vec3 col = mix(uCore, uColor, 0.29 + 0.47 * billow + 0.18 * vY);
         col = mix(col, vec3(0.93, 0.98, 1.0), 0.47 * dust + 0.09 * rim + 0.15 * crest);
+        // Distinct patterns on the rotating funnel, without another particle pass.
+        if (uSkin > .5) {
+          float twist = spin * 3. + 17. * vY;
+          if (uSkin < 1.5) {
+            float flame = smoothstep(.15,.96,sin(twist + 1.3*sin(spin*5.+vY*11.)));
+            col += vec3(1.2,.39,.024)*flame*(1.-vY*.8);
+          } else if (uSkin < 2.5) {
+            float zig = abs(fract(vY*7.)-.5)*3.;
+            col += vec3(.67,1.25,1.65)*smoothstep(.91,.995,cos(spin*3.+zig+vY*4.));
+          } else if (uSkin < 3.5) {
+            col += vec3(.22,.48,.66)*step(.25,sin(twist)*cos(spin*3.-17.*vY));
+          } else if (uSkin < 4.5) {
+            col += vec3(1.4,.85,.17)*smoothstep(.4,.98,sin(twist*2.));
+          } else {
+            float stars = smoothstep(.94,.995,cos(spin*18.+sin(vY*31.))*cos(vY*68.));
+            col = mix(col,vec3(.06,.01,.23),.55)+vec3(.55,.14,.91)*dust+vec3(2.)*stars;
+          }
+        }
         float f = clamp((vFogDepth - uFog.x) / (uFog.y - uFog.x), 0.0, 1.0);
         col = mix(col, uSky, f);
         float silhouette = smoothstep(0.0,0.28,vFacing);
@@ -703,6 +721,8 @@ function createRenderer(THREE, canvas, opts) {
   const dustColor = new THREE.Color(0xa99c8a), tmpC = new THREE.Color();
   function setColor(colorId) {
     const hex = (T.COLORS[colorId] !== undefined) ? T.COLORS[colorId] : T.COLORS.blue;
+    const effect = ['Classic','Fire','Electric','Ice','Gold','Galaxy'].indexOf(colorId?.split('-')[1]);
+    funnelUniforms.uSkin.value = coreMat.uniforms.uSkin.value = Math.max(0,effect);
     tmpC.setHex(hex);
     funnelUniforms.uColor.value.copy(tmpC);
     funnelUniforms.uCore.value.copy(tmpC).multiplyScalar(0.20);

@@ -7,7 +7,7 @@ import { openStore, ingest } from './server.mjs';
 
 const output=process.argv[2]||join(dirname(fileURLToPath(import.meta.url)),'demo.sqlite');
 if(existsSync(output))throw new Error('Demo file exists; supply a new output path to preserve it: node metrics/demo.mjs PATH');
-const db=openStore(output),day=new Date().toISOString().slice(0,10),build='2026-09-17-twister-v13-metrics-local';
+const db=openStore(output),day=new Date().toISOString().slice(0,10),build='twisty-12-synthetic';
 const all=[];
 function put(visitId,runId,seq,type,stage='town',elapsed=0){all.push({schema:1,id:randomUUID(),visitId,runId,seq,type,build,day,elapsed,stage:type==='load'?null:stage,tier:type==='load'?null:1,partial:false});}
 try{
@@ -20,6 +20,16 @@ try{
     if(i<6){put(visitId,runId,seq++,'goal','galaxy',195);put(visitId,runId,seq++,'stage','universe',197);}
     if(i<5){put(visitId,runId,seq++,'goal','universe',250);put(visitId,runId,seq++,'results','universe',250);}
     if(i<3){put(visitId,runId,seq++,'replay_click','town',250);const second=randomUUID();put(visitId,second,seq++,'run_start');put(visitId,second,seq++,'stage');put(visitId,second,seq++,'replay_start');}
+  }
+  for(let i=0;i<8;i++){
+    const visit=randomUUID(),run=randomUUID();let seq=0;
+    const event=(type,t)=>put(visit,run,++seq,type,'town',t);
+    event('run_start',0);event('rush_start',0);event('first_absorb',2);
+    if(i<7)event('combo_5',8);
+    if(i<5)event('combo_10',15);
+    if(i<3)event('combo_25',28);
+    if(i<6)event('rush_complete',68);
+    if(i<4)event('rush_replay',68);
   }
   for(let i=0;i<all.length;i+=64)ingest(db,all.slice(i,i+64));
   console.log('Synthetic dashboard data written to '+output);

@@ -111,10 +111,23 @@ final class TwistyUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Up to 3 min for the full run"].waitForExistence(timeout: 8))
         blue.tap()
         XCTAssertTrue(pause.waitForExistence(timeout: 15))
-        let shortCountdown = app.staticTexts.matching(NSPredicate(
-            format: "label MATCHES %@", ".*Level time left 0:([0-3][0-9]|4[0-5]).*"
+        // WebKit may split the clock into adjacent label and value nodes.
+        // Match their row so the elapsed time cannot stand in for the countdown.
+        let clock = app.staticTexts.matching(NSPredicate(
+            format: "label BEGINSWITH %@", "Level time left"
         )).firstMatch
-        XCTAssertTrue(shortCountdown.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(clock.waitForExistence(timeout: 8), app.debugDescription)
+        let seconds = "0:([0-3][0-9]|4[0-5])"
+        if clock.label == "Level time left" {
+            let anchor = clock.frame
+            let values = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", seconds))
+            XCTAssertTrue(values.allElementsBoundByIndex.contains {
+                let frame = $0.frame
+                return abs(frame.midY - anchor.midY) < 5 && abs(frame.minX - anchor.maxX) < 12
+            }, app.debugDescription)
+        } else {
+            XCTAssertNotNil(clock.label.range(of: "^Level time left " + seconds, options: .regularExpression))
+        }
         endActiveRun(app)
     }
 

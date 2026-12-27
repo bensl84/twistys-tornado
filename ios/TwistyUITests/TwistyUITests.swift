@@ -2,6 +2,37 @@ import XCTest
 
 final class TwistyUITests: XCTestCase {
     @MainActor
+    func testRushAndSkins() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        let skins = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH[c] %@", "Tornado skins")).firstMatch
+        XCTAssertTrue(skins.waitForExistence(timeout: 35))
+        skins.tap()
+        let done = app.buttons["Done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 8))
+        screenshot("Tornado skins", app)
+        done.tap()
+        let rush = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH[c] %@", "Destruction Rush")).firstMatch
+        XCTAssertTrue(rush.waitForExistence(timeout: 8))
+        rush.tap()
+        app.buttons["Start with a blue tornado"].tap()
+        XCTAssertTrue(app.buttons["Pause game"].waitForExistence(timeout: 15))
+        let center = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
+        center.press(forDuration: 0.15, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.70, dy: 0.5)))
+        screenshot("Destruction Rush", app)
+        Thread.sleep(forTimeInterval: 59)
+        let retry = app.buttons["Try again"]
+        XCTAssertTrue(retry.waitForExistence(timeout: 35))
+        screenshot("Rush results", app)
+        retry.tap()
+        XCTAssertTrue(app.buttons["Pause game"].waitForExistence(timeout: 15))
+        endActiveRun(app)
+    }
+
+    @MainActor
     func testCollectionBookAndWorldChoice() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -80,10 +111,23 @@ final class TwistyUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Up to 3 min for the full run"].waitForExistence(timeout: 8))
         blue.tap()
         XCTAssertTrue(pause.waitForExistence(timeout: 15))
-        let shortCountdown = app.staticTexts.matching(NSPredicate(
-            format: "label MATCHES %@", ".*Level time left 0:([0-3][0-9]|4[0-5]).*"
+        // WebKit may split the clock into adjacent label and value nodes.
+        // Match their row so the elapsed time cannot stand in for the countdown.
+        let clock = app.staticTexts.matching(NSPredicate(
+            format: "label BEGINSWITH %@", "Level time left"
         )).firstMatch
-        XCTAssertTrue(shortCountdown.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(clock.waitForExistence(timeout: 8), app.debugDescription)
+        let seconds = "0:([0-3][0-9]|4[0-5])"
+        if clock.label == "Level time left" {
+            let anchor = clock.frame
+            let values = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", seconds))
+            XCTAssertTrue(values.allElementsBoundByIndex.contains {
+                let frame = $0.frame
+                return abs(frame.midY - anchor.midY) < 5 && abs(frame.minX - anchor.maxX) < 12
+            }, app.debugDescription)
+        } else {
+            XCTAssertNotNil(clock.label.range(of: "^Level time left " + seconds, options: .regularExpression))
+        }
         endActiveRun(app)
     }
 

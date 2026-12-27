@@ -50,7 +50,7 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
 <head>
 <meta charset="utf-8">
 <title>Twisty’s Tornado</title>
-<meta name="twisty-build" content="2026-12-19-twisty-v27-tides">
+<meta name="twisty-build" content="2026-12-19-twisty-v29-hosting">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-itunes-app" content="app-id=6838067563">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -3818,6 +3818,7 @@ function boot() {
       showGoal();
       const earned = Discoveries.goals(book, page).find(g => g.id === id && g.done);
       if (earned) {
+        window.TwistyMetrics?.challenge(earned.id,game.stage,game.tier);
         showToast('✓ ' + earned.label);
         app.audio.chime();
       }
@@ -4093,6 +4094,7 @@ function boot() {
     }
   });
   function syncPause() {
+    window.TwistyMetrics?.checkpoint();
     app.last = performance.now();
     app.acc = 0;
     releaseInput();

@@ -3,7 +3,8 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { pathToFileURL } from 'node:url';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
 import { chromium } from 'playwright';
 import { build } from './build.mjs';
 
@@ -12,6 +13,25 @@ test('App Store promotion is limited to the web game', () => {
   assert.ok(html.includes('<meta name="apple-itunes-app" content="app-id=6838067563">'));
   assert.ok(html.includes('href="https://apps.apple.com/us/app/twistys-tornado/id6838067563"'));
   assert.doesNotMatch(build('ios'), /apple-itunes-app|apps\.apple\.com|ios-download/);
+});
+
+test('configured analytics pilot cannot be bundled for the App Store target', async () => {
+  const directory=await mkdtemp(join(tmpdir(),'twisty-pilot-guard-'));
+  const script=fileURLToPath(new URL('../ios/package-game.mjs',import.meta.url));
+  try {
+    const app=join(directory,'index.html');
+    const env={...process.env,TWISTY_METRICS_ENDPOINT:'https://pilot.invalid/v1/events',TWISTY_METRICS_PILOT_TOKEN:'a'.repeat(43)};
+    const launch=(configuration,bundle)=>spawnSync(process.execPath,[script,app],{
+      env:{...env,CONFIGURATION:configuration,PRODUCT_BUNDLE_IDENTIFIER:bundle},encoding:'utf8',
+    });
+    for(const [configuration,bundle] of [['Release','com.benleonard.twistystornado.analytics-pilot'],['Debug','com.benleonard.twistystornado']]){
+      const result=launch(configuration,bundle);
+      assert.notEqual(result.status,0);assert.match(result.stderr,/separate Debug app bundle/);
+    }
+    assert.equal(launch('Debug','com.benleonard.twistystornado.analytics-pilot').status,0);
+  } finally {
+    await rm(directory,{recursive:true,force:true});
+  }
 });
 
 test('the packaged game teaches a first pickup, pauses, and replays offline', { timeout: 120_000 }, async () => {

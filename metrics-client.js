@@ -1,19 +1,29 @@
 // First-party milestone delivery. No SDK, permanent player ID, or gameplay dependency.
 (() => {
   'use strict';
-  const cfg=window.TWISTY_METRICS_CONFIG||{};
+  const cfg=window.TWISTY_METRICS_CONFIG||{noticeVersion:'pilot-2'};
   // This build is a loopback preview. A public pilot needs a reviewed parent flow.
+  const native=window.twistyHost?.metricsAvailable===true;
   const enabledHost=/^http:\/\/127\.0\.0\.1:8787\/v1\/events$/.test(cfg.endpoint||'') && ['127.0.0.1','localhost'].includes(location.hostname);
   const prefKey='twisty-metrics-preference-v1',queueKey='twisty-metrics-pending-v1';
-  const uuid=()=>crypto.randomUUID();
-  const visitId=uuid();
-  const build=document.querySelector('meta[name="twisty-build"]')?.content||'';
+  function uuid(){
+    if(crypto.randomUUID)return crypto.randomUUID();
+    const bytes=crypto.getRandomValues(new Uint8Array(16));
+    bytes[6]=(bytes[6]&15)|64;
+    bytes[8]=(bytes[8]&63)|128;
+    const hex=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+    return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
+  }
+  const visitId=(native||enabledHost)?uuid():null;
+  const build=(document.querySelector('meta[name="twisty-build"]')?.content||'')+(native?'-ios':'');
   const MS7=7*86400000;
+  let lastStage='town',lastTier=1;
   let enabled=false,queue=[],seq=0,runId=null,runActive=false,first=false,replayPending=false,elapsed=0,lastCheckpoint=0,flushing=false,retry=1000,timer=null,inFlight=null,droppedRunIds=new Set();
-  const validEndpoint=enabledHost && /^[a-z0-9][a-z0-9-]{3,79}$/.test(build);
-  const read=(key)=>{try{return localStorage.getItem(key);}catch{return null;}};
-  const write=(key,val)=>{try{localStorage.setItem(key,val);return true;}catch{return false;}};
-  const remove=key=>{try{localStorage.removeItem(key);}catch{}};
+  const validEndpoint=(native||enabledHost) && /^[a-z0-9][a-z0-9-]{3,79}$/.test(build);
+  const storage=()=>native?window.twistyHost.storage:window.localStorage;
+  const read=(key)=>{try{return storage().getItem(key);}catch{return null;}};
+  const write=(key,val)=>{try{storage().setItem(key,val);return true;}catch{return false;}};
+  const remove=key=>{try{storage().removeItem(key);}catch{}};
   function cleanQueue(){
     const expiredStarts=new Set(queue.filter(x=>x?.event?.type==='run_start'&&Date.now()-x.queuedAt>=MS7).map(x=>x.event.runId));
     for(const id of expiredStarts)droppedRunIds.add(id);
@@ -51,6 +61,12 @@
     push('load',null,null,!existed);
     schedule();
   }
+  async function deliver(batch,signal){
+    const payload=JSON.stringify({events:batch});
+    if(native)return window.twistyHost.metricsSend(payload,signal);
+    const res=await fetch(cfg.endpoint,{method:'POST',mode:'cors',credentials:'omit',cache:'no-store',headers:{'Content-Type':'application/json'},signal,body:payload});
+    return {status:res.status,acked:res.ok?(await res.json()).acked:[]};
+  }
   async function flush(){
     if(!enabled||flushing||!queue.length)return;
     flushing=true;
@@ -58,9 +74,9 @@
     for(const item of queue){const bytes=JSON.stringify(item.event).length+1;if(batch.length>=64||size+bytes>32768)break;batch.push(item.event);size+=bytes;}
     try{
       inFlight=new AbortController();
-      const res=await fetch(cfg.endpoint,{method:'POST',mode:'cors',credentials:'omit',cache:'no-store',headers:{'Content-Type':'application/json'},signal:inFlight.signal,body:JSON.stringify({events:batch})});
+      const res=await deliver(batch,inFlight.signal);
       if(!enabled)return;
-      if(res.ok){const body=await res.json(),ids=new Set(body.acked||[]);queue=queue.filter(x=>!ids.has(x.event.id));cleanQueue();retry=1000;if(queue.length)schedule();}
+      if(res.status>=200&&res.status<300){const ids=new Set(res.acked||[]);queue=queue.filter(x=>!ids.has(x.event.id));cleanQueue();retry=1000;if(queue.length)schedule();}
       else if(res.status>=400&&res.status<500&&res.status!==429){const ids=new Set(batch.map(x=>x.id));queue=queue.filter(x=>!ids.has(x.event.id));cleanQueue();retry=1000;}
       else{retry=Math.min(60000,retry*2);schedule(retry);}
     }catch{if(enabled){retry=Math.min(60000,retry*2);schedule(retry);}}
@@ -69,13 +85,14 @@
   function start(stage='town',tier=1){
     if(!enabled||runActive)return;
     droppedRunIds.clear();
-    runId=uuid();runActive=true;first=false;elapsed=0;lastCheckpoint=0;
+    runId=uuid();runActive=true;first=false;elapsed=0;lastCheckpoint=0;lastStage=stage;lastTier=tier;
     push('run_start',stage,tier);
     push('stage',stage,tier);
     if(replayPending){push('replay_start',stage,tier);replayPending=false;}
   }
   function gameEvent(e,game){
     if(!enabled||!runActive||!e||!game)return;
+    lastStage=game.stage;lastTier=game.tier;
     if(e.kind==='absorb'&&!first){first=true;push('first_absorb',game.stage,game.tier);}
     else if(e.kind==='tierup')push('tier',game.stage,game.tier);
     else if(e.kind==='stage')push('stage',game.stage,game.tier);
@@ -83,13 +100,19 @@
   }
   function tick(seconds,stage,tier){
     if(!enabled||!runActive)return;
+    lastStage=stage;lastTier=tier;
     elapsed+=Math.max(0,Math.min(seconds,1));
-    if(elapsed-lastCheckpoint>=30){lastCheckpoint=elapsed;push('checkpoint',stage,tier);}
+    if(elapsed-lastCheckpoint>=15)checkpoint();
   }
+  function checkpoint(){
+    if(enabled&&runActive&&elapsed>lastCheckpoint){lastCheckpoint=elapsed;push('checkpoint',lastStage,lastTier);}
+  }
+  function challenge(id,stage,tier){if(enabled&&runActive)push('challenge_'+id,stage,tier);}
   function results(stage,tier){if(enabled&&runActive){push('results',stage,tier);runActive=false;}}
   function replay(stage,tier){if(enabled&&runId){push('replay_click',stage,tier);replayPending=true;}}
   function initUI(){
     const button=document.getElementById('metrics-parent-open'),panel=document.getElementById('metrics-parent-panel'),check=document.getElementById('metrics-parent-check');
+    if(native){if(storedPreference())setPreference(true);return;}
     if(!button||!panel||!check)return;
     if(!validEndpoint){button.hidden=true;return;}
     button.hidden=false;check.checked=storedPreference();
@@ -100,9 +123,11 @@
   }
   window.addEventListener('online',()=>schedule());
   window.addEventListener('pagehide',()=>{
+    checkpoint();
+    if(native){flush();return;}
     if(!enabled||!queue.length||!navigator.sendBeacon)return;
     const batch=queue.slice(0,30).map(x=>x.event);
     navigator.sendBeacon(cfg.endpoint,new Blob([JSON.stringify({events:batch})],{type:'application/json'}));
   });
-  window.TwistyMetrics={initUI,start,gameEvent,tick,results,replay,setPreference,get enabled(){return enabled;}};
+  window.TwistyMetrics={initUI,start,gameEvent,tick,results,replay,checkpoint,challenge,setPreference,get enabled(){return enabled;}};
 })();

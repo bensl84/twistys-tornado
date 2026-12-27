@@ -1,5 +1,6 @@
 import UIKit
 import WebKit
+import CryptoKit
 
 final class GameViewController: UIViewController, WKNavigationDelegate, WKScriptMessageHandler {
     private static let saveKeys = [
@@ -7,6 +8,48 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKScript
         "twisty-book-v1"
     ]
     private static let messageName = "twisty"
+    private static let metricsMessage = "twistyMetrics"
+    private static let metricsPreference = "twisty-metrics-preference-v1"
+    private static let metricsQueue = "twisty-metrics-pending-v1"
+    private static let noticeVersion = "yes:pilot-2"
+    private static let metricsConfiguration = "twisty-metrics-configuration-v1"
+    private var metricsTask: URLSessionDataTask?
+    private lazy var metricsSession: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 12
+        config.timeoutIntervalForResource = 20
+        config.httpShouldSetCookies = false
+        config.urlCache = nil
+        return URLSession(configuration: config, delegate: NoMetricsRedirects(), delegateQueue: nil)
+    }()
+    private var metricsPilotToken: String? {
+        #if DEBUG
+        guard let token = Bundle.main.object(forInfoDictionaryKey: "TwistyMetricsPilotToken") as? String,
+              token.range(of: "^[A-Za-z0-9_-]{43,128}$", options: .regularExpression) != nil else { return nil }
+        return token
+        #else
+        return nil
+        #endif
+    }
+    private var metricsEndpoint: URL? {
+        guard metricsPilotToken != nil,
+              let raw = Bundle.main.object(forInfoDictionaryKey: "TwistyMetricsEndpoint") as? String,
+              let parts = URLComponents(string: raw), parts.scheme == "https",
+              parts.host != nil, parts.user == nil, parts.password == nil,
+              parts.query == nil, parts.fragment == nil, parts.path == "/v1/events"
+        else { return nil }
+        return parts.url
+    }
+    private var metricsConfigurationID: String? {
+        guard let endpoint = metricsEndpoint, let token = metricsPilotToken else { return nil }
+        let digest = SHA256.hash(data: Data((endpoint.absoluteString + "\n" + token).utf8))
+        return digest.map { String(format: "%02x", $0) }.joined()
+    }
+    private var metricsOptedIn: Bool {
+        guard let identity = metricsConfigurationID else { return false }
+        return defaults.string(forKey: Self.metricsConfiguration) == identity &&
+            defaults.string(forKey: Self.metricsPreference) == Self.noticeVersion
+    }
     private let gameURL = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "Game")
     private let defaults = UserDefaults.standard
     private var webView: WKWebView!
@@ -20,6 +63,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKScript
         configuration.allowsInlineMediaPlayback = true
         let controller = configuration.userContentController
         controller.add(WeakMessageHandler(target: self), name: Self.messageName)
+        controller.addScriptMessageHandler(WeakMetricsHandler(target: self), contentWorld: .page, name: Self.metricsMessage)
         webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = self
         webView.isOpaque = false
@@ -39,7 +83,14 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKScript
             showLoadError()
             return
         }
-        let saved = Dictionary(uniqueKeysWithValues: Self.saveKeys.compactMap { key in
+        metricsTask?.cancel()
+        if !metricsOptedIn {
+            defaults.removeObject(forKey: Self.metricsPreference)
+            defaults.removeObject(forKey: Self.metricsQueue)
+            defaults.removeObject(forKey: Self.metricsConfiguration)
+        }
+        let metricKeys = metricsOptedIn ? [Self.metricsPreference, Self.metricsQueue] : []
+        let saved = Dictionary(uniqueKeysWithValues: (Self.saveKeys + metricKeys).compactMap { key in
             defaults.string(forKey: key).map { (key, $0) }
         })
         let data = try? JSONEncoder().encode(saved)
@@ -55,7 +106,18 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKScript
               setItem: (key, value) => {
                 saved.set(key, value);
                 send({ action: 'save', key, value });
+              },
+              removeItem: (key) => {
+                saved.delete(key);
+                send({ action: 'save', key, value: '' });
               }
+            },
+            get metricsAvailable() { return \(metricsEndpoint != nil); },
+            metricsSend: (payload, signal) => {
+              const abort = () => send({action:'metricsCancel'});
+              signal.addEventListener('abort', abort, {once:true});
+              return window.webkit.messageHandlers.twistyMetrics.postMessage(payload)
+                .finally(() => signal.removeEventListener('abort', abort));
             },
             get paused() { return paused; },
             setPaused: (value) => {
@@ -100,9 +162,15 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKScript
         else { return }
         switch body["action"] {
         case "save":
-            guard let key = body["key"], Self.saveKeys.contains(key),
-                  let value = body["value"], value.utf8.count <= 4096 else { return }
-            defaults.set(value, forKey: key)
+            guard let key = body["key"], let value = body["value"] else { return }
+            if key == Self.metricsQueue {
+                if value.isEmpty { defaults.removeObject(forKey: key) }
+                else if metricsOptedIn && value.utf8.count <= 131072 { defaults.set(value, forKey: key) }
+            } else if Self.saveKeys.contains(key), value.utf8.count <= 4096 {
+                defaults.set(value, forKey: key)
+            }
+        case "metricsCancel":
+            metricsTask?.cancel()
         case "pause":
             showPauseMenu()
         case "restart":
@@ -133,13 +201,68 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKScript
 
     private func showPrivacy() {
         guard presentedViewController == nil else { return }
+        let available = metricsEndpoint != nil
         let notice = UIAlertController(
             title: "Privacy",
-            message: "Twisty’s Tornado works offline. It has no accounts, ads, or analytics and sends no gameplay data. Your sound setting, timer choice, best times, worlds, and collection book stay on this device.",
+            message: available
+                ? "Private adult test build: optional play metrics share active playtime, reached levels, challenges, replays, build version and temporary run IDs with Twisty’s developer. No name, account, advertising ID or location is requested. Raw events are removed after 14 days and aggregate counts after 90 days. Sharing is \(metricsOptedIn ? "on" : "off"). Participation is optional. You can stop sharing here at any time. The game works offline."
+                : "Twisty’s Tornado works offline. Analytics sharing is unavailable in this build. Your saved settings and collection book stay on this device.",
             preferredStyle: .alert
         )
+        if available {
+            if metricsOptedIn {
+                notice.addAction(UIAlertAction(title: "Stop sharing", style: .destructive) { [weak self] _ in
+                    self?.setMetricsSharing(false)
+                })
+            } else {
+                notice.addAction(UIAlertAction(title: "Adult tester: I agree to share", style: .default) { [weak self] _ in
+                    self?.setMetricsSharing(true)
+                })
+            }
+        }
         notice.addAction(UIAlertAction(title: "Done", style: .cancel))
         present(notice, animated: true)
+    }
+
+    private func setMetricsSharing(_ enabled: Bool) {
+        guard let identity = metricsConfigurationID else { return }
+        if enabled {
+            defaults.set(identity, forKey: Self.metricsConfiguration)
+            defaults.set(Self.noticeVersion, forKey: Self.metricsPreference)
+        } else {
+            defaults.removeObject(forKey: Self.metricsPreference)
+            defaults.removeObject(forKey: Self.metricsQueue)
+            defaults.removeObject(forKey: Self.metricsConfiguration)
+            metricsTask?.cancel()
+        }
+        webView.evaluateJavaScript("window.TwistyMetrics.setPreference(\(enabled))")
+    }
+
+    fileprivate func sendMetrics(_ message: WKScriptMessage, reply: @escaping (Any?, String?) -> Void) {
+        guard message.name == Self.metricsMessage, message.frameInfo.isMainFrame,
+              let gameURL, message.frameInfo.request.url?.standardizedFileURL == gameURL.standardizedFileURL,
+              metricsOptedIn, let endpoint = metricsEndpoint, let token = metricsPilotToken,
+              let payload = message.body as? String, let data = payload.data(using: .utf8),
+              data.count <= 32768
+        else { reply(["status": 403], nil); return }
+        var request = URLRequest(url: endpoint)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("ios", forHTTPHeaderField: "X-Twisty-Client")
+        request.setValue(token, forHTTPHeaderField: "X-Twisty-Pilot")
+        request.setValue("TwistyMetrics/1", forHTTPHeaderField: "User-Agent")
+        request.httpBody = data
+        metricsTask?.cancel()
+        let task = metricsSession.dataTask(with: request) { responseData, response, error in
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            let json = responseData.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+            let acked = json?["acked"] as? [String] ?? []
+            DispatchQueue.main.async {
+                reply(["status": error == nil ? status : 0, "acked": acked], nil)
+            }
+        }
+        metricsTask = task
+        task.resume()
     }
 
     private func showLoadError() {
@@ -166,5 +289,29 @@ private final class WeakMessageHandler: NSObject, WKScriptMessageHandler {
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         target?.userContentController(controller, didReceive: message)
+    }
+}
+
+// The bundled game can send only to its configured first-party endpoint. Redirects
+// are refused so a collector cannot forward play data to a different host.
+private final class NoMetricsRedirects: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest,
+                    completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
+private final class WeakMetricsHandler: NSObject, WKScriptMessageHandlerWithReply {
+    private weak var target: GameViewController?
+
+    init(target: GameViewController) { self.target = target }
+
+    func userContentController(_ userContentController: WKUserContentController,
+                               didReceive message: WKScriptMessage,
+                               replyHandler: @escaping (Any?, String?) -> Void) {
+        guard let target else { replyHandler(["status": 503], nil); return }
+        target.sendMetrics(message, reply: replyHandler)
     }
 }

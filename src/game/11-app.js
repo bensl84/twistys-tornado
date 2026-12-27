@@ -153,6 +153,7 @@ function boot() {
       showGoal();
       const earned = Discoveries.goals(book, page).find(g => g.id === id && g.done);
       if (earned) {
+        window.TwistyMetrics?.challenge(earned.id,game.stage,game.tier);
         showToast('✓ ' + earned.label);
         app.audio.chime();
       }
@@ -432,12 +433,13 @@ function boot() {
 //#ios
   const pauseButton = document.getElementById('ios-pause');
   const gamePaused = () => window.twistyHost.paused;
-  const returnToStart = () => window.twistyHost.open('restart');
+  const returnToStart = () => { window.TwistyMetrics?.checkpoint(); window.twistyHost.open('restart'); };
   pauseButton.addEventListener('click', () => window.twistyHost.open('pause'));
   document.getElementById('ios-privacy').addEventListener('click', () => window.twistyHost.open('privacy'));
   document.addEventListener('twisty-pause', syncPause);
 //#end
   function syncPause() {
+    window.TwistyMetrics?.checkpoint();
     app.last = performance.now();
     app.acc = 0;
     releaseInput();

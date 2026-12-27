@@ -1,0 +1,9 @@
+**
+!metrics/
+metrics/**
+!metrics/server.mjs
+!metrics/manage.mjs
+!metrics/dashboard.html
+!metrics/hosting/
+metrics/hosting/**
+!metrics/hosting/Dockerfile

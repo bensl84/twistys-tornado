@@ -35,6 +35,8 @@ jobs:
         run: npm run test:browser
       - name: Packaged iOS game works offline
         run: node --test scripts/ios-game.test.mjs
+      - name: Gameplay analytics integration
+        run: node --test --test-concurrency=1 metrics/native-browser.test.mjs metrics/browser.test.mjs
       - name: Logic and progression gates, 5 seeds
         run: node sim.mjs --seeds 1-5 --render 0 --gates
       - name: Discovery-world gates, 5 seeds

@@ -177,6 +177,7 @@
 			inputPaths = (
 				"$(SRCROOT)/package-game.mjs",
 				"$(SRCROOT)/../scripts/build.mjs",
+				"$(SRCROOT)/../metrics-client.js",
 				"$(SRCROOT)/../src",
 			);
 			name = "Bundle offline game";
@@ -234,6 +235,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.1;
+				TWISTY_DISPLAY_NAME = "Twisty’s Tornado";
 				PRODUCT_BUNDLE_IDENTIFIER = com.benleonard.twistystornado;
 				SDKROOT = iphoneos;
 				SUPPORTS_MACCATALYST = NO;
@@ -392,6 +394,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.1;
+				TWISTY_DISPLAY_NAME = "Twisty’s Tornado";
 				PRODUCT_BUNDLE_IDENTIFIER = com.benleonard.twistystornado;
 				SDKROOT = iphoneos;
 				SUPPORTS_MACCATALYST = NO;

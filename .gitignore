@@ -2,3 +2,7 @@ metrics/*.sqlite
 metrics/*.sqlite-shm
 metrics/*.sqlite-wal
 node_modules/
+metrics/hosting/.env
+metrics/hosting/*.xcconfig
+metrics/hosting/*.pem
+metrics/hosting/*.key

@@ -123,16 +123,16 @@ test('observed time uses maximum per run, challenges deduplicate, and rollups pr
     const v=randomUUID(),r=randomUUID(),r2=randomUUID();
     const events=[event(v,r,1,'run_start'),event(v,r,2,'stage'),event(v,r,3,'checkpoint','town',{elapsed:15}),
       event(v,r,4,'challenge_leaf','town',{elapsed:23}),event(v,r,5,'challenge_leaf','town',{elapsed:25}),
-      event(v,r,6,'stage','solar',{elapsed:31}),event(v,r,7,'checkpoint','solar',{elapsed:47}),
+      event(v,r,5,'tier','town',{tier:6}),event(v,r,6,'stage','solar',{elapsed:31}),event(v,r,7,'checkpoint','solar',{elapsed:47}),
       event(v,r2,8,'run_start')];
     ingest(f.db,events);ingest(f.db,events);
     const row=summary(f.db).daily[0];
     assert.equal(row.play_seconds,47);assert.equal(row.timed_runs,1);assert.equal(row.run_start,2);
-    assert.equal(row.challenge_leaf,1);assert.equal(row.stage_solar,1);
+    assert.equal(row.challenge_leaf,1);assert.equal(row.reached_f5,1);assert.equal(row.stage_solar,1);
     assert.equal(validateEvent({...events[0],type:'challenge_private_name'}),false);
     cleanup(f.db,Date.now()+15*86400000);
     const rolled=summary(f.db,Date.now()+15*86400000).daily[0];
-    assert.equal(rolled.play_seconds,47);assert.equal(rolled.timed_runs,1);assert.equal(rolled.challenge_leaf,1);
+    assert.equal(rolled.play_seconds,47);assert.equal(rolled.timed_runs,1);assert.equal(rolled.challenge_leaf,1);assert.equal(rolled.reached_f5,1);
   }finally{f.done();}
 });
 

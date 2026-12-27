@@ -60,7 +60,7 @@ export function openStore(path) {
   return db;
 }
 
-const fields = ['load','run_start','first_absorb','stage_town','stage_solar','stage_galaxy','stage_universe','goal_town','goal_solar','goal_galaxy','goal_universe','results','replay_click','replay_start','last_town','last_solar','last_galaxy','last_universe','play_seconds','timed_runs',...CHALLENGE_TYPES];
+const fields = ['load','run_start','first_absorb','reached_f5','stage_town','stage_solar','stage_galaxy','stage_universe','goal_town','goal_solar','goal_galaxy','goal_universe','results','replay_click','replay_start','last_town','last_solar','last_galaxy','last_universe','play_seconds','timed_runs',...CHALLENGE_TYPES];
 function emptyDay(day,build) { return Object.assign({day,build},Object.fromEntries(fields.map(k=>[k,0]))); }
 function aggregate(events) {
   const days=new Map(),runs=new Map(),loads=new Set();
@@ -69,10 +69,11 @@ function aggregate(events) {
     const visit=e.visit_id??e.visitId,run=e.run_id??e.runId;
     if(e.type==='load'&&!e.partial){dayRow(e.day,e.build).load++;loads.add(visit);}
     if(!run)continue;
-    if(!runs.has(run))runs.set(run,{id:run,build:e.build,day:e.day,visit,started:false,first:false,stage:'town',stages:new Set(),goals:new Set(),challenges:new Set(),results:false,replayClick:false,replayStart:false,seconds:0});
+    if(!runs.has(run))runs.set(run,{id:run,build:e.build,day:e.day,visit,started:false,first:false,f5:false,stage:'town',stages:new Set(),goals:new Set(),challenges:new Set(),results:false,replayClick:false,replayStart:false,seconds:0});
     const r=runs.get(run);
     if(e.type==='run_start'){r.started=true;r.day=e.day;r.build=e.build;r.visit=visit;}
     if(e.type==='first_absorb')r.first=true;
+    if(e.stage==='town'&&e.tier===6)r.f5=true;
     if(e.type==='stage'){r.stage=e.stage;r.stages.add(e.stage);}
     if(e.type==='goal')r.goals.add(e.stage);
     if(CHALLENGE_TYPES.includes(e.type))r.challenges.add(e.type);
@@ -82,7 +83,7 @@ function aggregate(events) {
     if(e.elapsed>r.seconds)r.seconds=e.elapsed;
   }
   const recent=[...runs.values()].filter(r=>r.started);
-  for(const r of recent){const d=dayRow(r.day,r.build);d.run_start++;if(r.first)d.first_absorb++;for(const stage of r.stages)d['stage_'+stage]++;for(const stage of r.goals)d['goal_'+stage]++;if(r.results)d.results++;if(r.replayClick)d.replay_click++;if(r.replayStart)d.replay_start++;if(!r.goals.has('universe'))d['last_'+r.stage]++;
+  for(const r of recent){const d=dayRow(r.day,r.build);d.run_start++;if(r.first)d.first_absorb++;if(r.f5)d.reached_f5++;for(const stage of r.stages)d['stage_'+stage]++;for(const stage of r.goals)d['goal_'+stage]++;if(r.results)d.results++;if(r.replayClick)d.replay_click++;if(r.replayStart)d.replay_start++;if(!r.goals.has('universe'))d['last_'+r.stage]++;
     if(r.seconds>0){d.play_seconds+=r.seconds;d.timed_runs++;}
     for(const challenge of r.challenges)d[challenge]++;}
   return {daily:[...days.values()],recent,eligibleLoads:loads.size};

@@ -192,7 +192,7 @@ function boot() {
     const ranked = !e.timedOut && G.lastInputTick >= 0;
     const newBest = ranked && (prev === null || t < prev - 1e-6);
     if (newBest) setBest(G.timerMode, G.stage, t);
-    app.runLevels[G.stage] = { t, ranked, newBest, mode: G.timerMode };
+    app.runLevels[G.stage] = { t, ranked, newBest, mode: G.timerMode, points:G.points, gold:G.gold };
     if (newBest && prev !== null) { showToast('★ New best ' + formatDuration(t)); app.audio.chime(); }
   }
   const timerPick = document.getElementById('timer-pick');
@@ -232,7 +232,9 @@ function boot() {
     const chain = document.getElementById('chain');
     chain.hidden = G.comboCount < 2;
     if (!chain.hidden) {
-      readout('chain-label', G.comboCount + ' combo' + (G.rush ? ' · ' + G.multiplier + '× points' : ''));
+      const detail=G.rush ? G.multiplier + '× points' : G.burst ? POWER_NAMES[G.burst.kind] :
+        G.skin==='Gold' && town ? G.points.toLocaleString()+' pts' : '';
+      readout('chain-label', G.comboCount + ' combo' + (detail ? ' · '+detail : ''));
       chain.lastElementChild.style.transform = 'scaleX(' + Math.min(1,(G.comboUntil-G.levelT)/COMBO_WINDOW) + ')';
     }
     const strength = app.G.tier - 1;
@@ -314,6 +316,8 @@ function boot() {
     const found = app.finishedFinds;
     readout('run-discoveries', 'Collection book · ' + found + (found === 1 ? ' new find' : ' new finds') +
       ' · ' + earned + '/3 goals in ' + Discoveries.worlds[app.finishedWorld].name + (rewards.length ? ' · Unlocked ' + rewards.join(' + ') : ''));
+    const townScore=app.completedLevels?.town;
+    if(townScore?.gold) document.getElementById('run-discoveries').append(' · '+townScore.points.toLocaleString()+' town points (+'+townScore.gold+' Gold)');
     fillLevelTable(app.completedLevels||{});
     // The biggest black hole pulls you in on Long.
     document.getElementById('results-title').textContent = app.completedSwallowed ? 'Swallowed by the black hole!' : 'What a whirlwind!';

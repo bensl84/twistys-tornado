@@ -85,6 +85,9 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
   #world-card .icon { font-size:clamp(90px,20vmin,160px); line-height:1.1; } #world-card .name { font:800 clamp(28px,6vmin,46px) -apple-system,"Helvetica Neue",Arial,sans-serif; }
   @keyframes card { 0% { opacity:0; transform:translate(-50%,-50%) scale(.6); } 15% { opacity:1; transform:translate(-50%,-50%) scale(1.08); } 25% { transform:translate(-50%,-50%) scale(1); } 80% { opacity:1; } 100% { opacity:0; } }
   #toast { position:absolute; left:50%; top:calc(148px + env(safe-area-inset-top)); transform:translateX(-50%); z-index:8; pointer-events:none; width:max-content; max-width:calc(100% - 32px); box-sizing:border-box; padding:10px 18px; border-radius:22px; background:#ffd447; color:#12232d; font:800 18px -apple-system,"Helvetica Neue",Arial,sans-serif; box-shadow:0 6px 22px #0006; animation:toast 2.6s ease-out forwards; }
+  @media (max-width:520px) {
+    #toast { top:auto; bottom:calc(76px + env(safe-area-inset-bottom)); font-size:15px; }
+  }
   @keyframes toast { 0% { opacity:0; transform:translate(-50%,-12px); } 12% { opacity:1; transform:translate(-50%,0); } 80% { opacity:1; } 100% { opacity:0; } }
   #pickup-marker { position:absolute; top:0; left:0; width:34px; height:34px; box-sizing:border-box; z-index:7; pointer-events:none; border:3px solid #ffe685; border-radius:50%; box-shadow:0 0 0 1px #402c00, 0 0 14px #ffd447, inset 0 0 8px #ffd44799; }
   #pickup-hint { position:absolute; left:calc(70px + env(safe-area-inset-left)); right:calc(70px + env(safe-area-inset-right)); bottom:calc(14px + env(safe-area-inset-bottom)); z-index:8; margin:0; text-align:center; pointer-events:none; }
@@ -1569,6 +1572,7 @@ function createGame(seed, stageId, colorId, timerMode, theme) {
     hitstop: 0, slowmo: 0, timeScale: 1, fovPunch: 0, shake: 0, shakeSeed: 0,
     camDist: 0, camDistTarget: 0, camPitch: TUNING.CAM_PITCH, focus: { x: 0, z: 0 }, camPos: { x: 0, y: 0, z: 0 },
     events: [],                                // {t, kind, size, tier, id}
+    skin:'Classic', burst:null, nextPower:0, gold:0, sisters:null, split:false, powerNear:[],
     points: 0, hits: 0, comboCount: 0, comboUntil: 0, bestChain: 0, multiplier: 1,
     absorbCount: 0, tierUps: 0, won: false, winT: null, firstAbsorbOfTier: {},
     timerMode: Object.hasOwn(TUNING.LEVEL_TIMERS, timerMode) ? timerMode : TUNING.LEVEL_TIMER_DEFAULT, levelT: 0, levelLimit: 0, levelWinT: null,
@@ -1769,9 +1773,15 @@ function stepGame(G, clockSeconds = DT) {
   } else { G.stuckT = 0; G.bestDF = Infinity; }
   if (G.stuckT > T.STUCK_S) { G.stuckT = 0; G.bestDF = Infinity; G.squeeze = T.SQUEEZE_S; G.emit('squeeze', {}); }
   G.prevX = G.pos.x; G.prevZ = G.pos.z;
+  stepPowers(G);
   // ---- absorbing objects spiral in ----
   for (let i = G.absorbing.length - 1; i >= 0; i--) {
     const o = G.absorbing[i];
+    if(o.frozen>0) {
+      o.frozen-=dt;
+      if(o.frozen<=0) G.emit('thaw',{id:o.id});
+      continue;
+    }
     o.absorbT += dt / o.absorbDur;
     if (o.absorbT >= 1) { G.absorbing.splice(i, 1); finishAbsorb(G, o); }
   }
@@ -1889,7 +1899,9 @@ function updateCamera(G, dt) {
   const lx = sp > 0.01 ? G.vel.x / Math.max(sp, 1e-6) * Math.min(1, sp / ms) : 0, lz = sp > 0.01 ? G.vel.z / Math.max(sp, 1e-6) * Math.min(1, sp / ms) : 0;
   const fx = G.pos.x + lx * G.camDist * T.CAM_LOOK_AHEAD, fz = G.pos.z + lz * G.camDist * T.CAM_LOOK_AHEAD - G.camDist * T.CAM_FORWARD;
   G.focus.x += (fx - G.focus.x) * k; G.focus.z += (fz - G.focus.z) * k;
-  G.camPos.x = G.focus.x; G.camPos.y = Math.sin(G.camPitch) * G.camDist; G.camPos.z = G.focus.z + Math.cos(G.camPitch) * G.camDist;
+  // Pull back for the three satellite funnels without changing speed scaling.
+  const viewDistance=G.camDist*(1+.31*(G.sisters?.scale||0));
+  G.camPos.x = G.focus.x; G.camPos.y = Math.sin(G.camPitch) * viewDistance; G.camPos.z = G.focus.z + Math.cos(G.camPitch) * viewDistance;
 }
 
 
@@ -2357,6 +2369,103 @@ function createTides(THREE, scene, reduced) {
     }
   }
   return {pull,reset,update,active:o=>effects.get(o.type.id)?.visible};
+}
+// A single reusable pool draws the five combo accents. The little F5s
+// share the parent's two shader passes, including its waterspout shape.
+function createPowerEffects(THREE,scene,funnel,core) {
+  const satellites=Array.from({length:3},()=>{
+    const eye=new THREE.Group();
+    eye.add(funnel.clone(),core.clone());
+    eye.visible=false;
+    scene.add(eye);
+    return eye;
+  });
+  const pool=new THREE.InstancedMesh(new THREE.BoxGeometry(),new THREE.MeshBasicMaterial(),96);
+  pool.frustumCulled=false;
+  pool.visible=false;
+  pool.name='Combo effects';
+  scene.add(pool);
+  const dummy=new THREE.Object3D(),color=new THREE.Color();
+  const up=new THREE.Vector3(0,1,0),dir=new THREE.Vector3();
+  let count=0;
+  function piece(c,x,y,z,w,h,d,ry=0,rz=0) {
+    if(count>=96) return;
+    dummy.position.set(x,y,z); dummy.scale.set(w,h,d);
+    dummy.rotation.set(0,ry,rz); dummy.updateMatrix();
+    pool.setMatrixAt(count,dummy.matrix); pool.setColorAt(count++,color.setHex(c));
+  }
+  function arc(x,y,z,u,v,w,r,t) {
+    let px=x,py=y,pz=z;
+    for(let i=1;i<=7;i++) {
+      const k=i/7, amp=i===7?0:r*.42;
+      const ax=lerp(x,u,k)+amp*Math.sin(i*13+t*25), ay=lerp(y,v,k)+amp*Math.cos(i*2.4+t*19);
+      const az=lerp(z,w,k)+amp*Math.cos(i*14+t*30);
+      dir.set(ax-px,ay-py,az-pz);
+      const len=dir.length();
+      if(len>.001) {
+        dummy.position.set((px+ax)/2,(py+ay)/2,(pz+az)/2);
+        dummy.quaternion.setFromUnitVectors(up,dir.normalize());
+        for(const [size,c] of [[.149,0x00baff],[.072,0xf2ffff]]) {
+          dummy.scale.set(size*r,len+.08*r,size*r); dummy.updateMatrix();
+          pool.setMatrixAt(count,dummy.matrix);pool.setColorAt(count++,color.setHex(c));
+        }
+      }
+      px=ax;py=ay;pz=az;
+    }
+  }
+  function update(G,reduced) {
+    count=0;
+    const b=G.burst, orbit=G.sisters, fr=G.funnelR(), {x,z}=G.pos;
+    for(const [i,mini] of satellites.entries()) {
+      mini.visible=!!orbit && orbit.scale>0;
+      if(!mini.visible) continue;
+      const eye=orbit.eyes[i], size=orbit.scale*.32;
+      mini.position.set(eye.x,0,eye.z);
+      mini.scale.setScalar(size);
+      if(!reduced) for(let j=0;j<7;j++) {
+        const a=j*TAU/7+G.time*5, r=fr*size*2;
+        piece(0xcdf6ff,eye.x+r*Math.cos(a),fr*.1,eye.z+r*Math.sin(a),r*.13,r*.09,r*.6,-a);
+      }
+    }
+    if(b && !reduced) {
+      const t=G.levelT-b.start, k=t/POWER_SECONDS;
+      if(b.kind==='Fire') {
+        for(const p of b.path) for(let i=0;i<5;i++) {
+          const life=Math.max(0,1-(t-p.at)/.54);
+          const a=i*2.4+p.at*17, r=(i%2?2.46:1.64)*fr;
+          const h=fr*life*(.8+.25*Math.sin(16*t+i));
+          piece(i%2?0xff4c16:0xffc624,p.x+r*Math.cos(a),h*.66,p.z+r*Math.sin(a),
+            .36*h,1.85*h,.42*h,a,.34);
+        }
+      } else if(b.kind==='Electric' && k<.63) {
+        for(let i=0;i<3;i++) {
+          const o=b.targets[i], a=i*TAU/3+k;
+          arc(x,fr*2,z,o?.x??x+fr*3*Math.cos(a),o?o.size*.6:.08,o?.z??z+fr*3*Math.sin(a),fr,t);
+        }
+      } else if(b.kind==='Ice') {
+        for(const o of b.targets) {
+          const r=Math.max(o.size,fr*.5), fly=clamp((t-.42)/.55,0,1);
+          for(let i=0;i<9;i++) {
+            const a=i*TAU/9, spread=r*(.56+1.3*fly), h=r*(1-fly);
+            piece(i%2?0x75dcff:0xe1ffff,o.x+Math.cos(a)*spread,h*.54+2*r*fly*(1-fly),
+              o.z+Math.sin(a)*spread,h*.21,h*(i%2 ? .92 : 1.36),h*.18,-a,-.28+fly*3);
+          }
+        }
+      } else if(b.kind==='Gold' || b.kind==='Galaxy' || (b.kind==='Ice'&&!b.targets.length)) {
+        const gold=b.kind==='Gold';
+        for(let i=0;i<40;i++) {
+          const a=TAU*i/40+t*3, r=fr*(gold?1.8+2*k:2+4*Math.sin(k*Math.PI))*(1+.06*Math.sin(a*3));
+          const s=fr*Math.sin(k*Math.PI);
+          const c=gold?(i%2?0xffb500:0xffef84):b.kind==='Ice'?0x98faff:i%2?0x9653ff:0xff84ff;
+          piece(c,x+r*Math.cos(a),fr*(gold ? .36+2*k:.3+.18*Math.sin(a)),z+r*Math.sin(a),
+            .14*s,(gold ? .45:.16)*s,(gold ? .3:.67)*s,-a,gold?k*4:0);
+        }
+      }
+    }
+    pool.visible=count>0; pool.count=count;
+    if(count){pool.instanceMatrix.needsUpdate=true;pool.instanceColor.needsUpdate=true;}
+  }
+  return {update};
 }
 // One lit surface for the entire cove. The moving front and the flood disc
 // share world coordinates with the collision simulation, even at F5 scale.
@@ -3220,7 +3329,7 @@ function createRenderer(THREE, canvas, opts) {
   const ENVS = { town: { sky: 0xb8cbdc }, solar: { sky: 0x05060f }, galaxy: { sky: 0x08051a }, universe: { sky: 0x020208 } };
   // Discovery worlds: snow and candy towns get their own ground; every other town keeps the grass texture.
   const groundTint = { snow: 0xf1f6fb, candy: 0xf7cfe2 };
-  let coast;
+  let coast, powers;
   function setTheme(theme) {
     if(theme==='beach') {
       coast ??= createCoast(THREE,scene);
@@ -3404,6 +3513,8 @@ function createRenderer(THREE, canvas, opts) {
       scene.fog.near *= (1 - night) ** 6;
       scene.fog.far = lerp(fr * depth, scene.fog.far, (1 - night) ** 6);
     }
+    if(G.burst||G.sisters) powers ??= createPowerEffects(THREE,scene,funnel,core);
+    powers?.update(G,reducedMotion?.matches);
     if (coast?.group.visible) coast.update(G,reducedMotion?.matches,fold);
     const liveCore = isBH || fold > 0;
     funnel.visible = core.visible = fold < 1;
@@ -3482,6 +3593,7 @@ function createRenderer(THREE, canvas, opts) {
     if (G.stage === 'solar') tides?.update(G, rdt, bhCenter);
     // absorbing objects: anticipation (lift + shake), then spiral in, shrink, tumble
     for (const o of G.absorbing) {
+      if(o.frozen>0) {setInstance(o,o.x,0,o.z,o.ry,0,0,o.scale); continue;}
       if (G.stage === 'solar' && tides?.active(o)) { hideInstance(o); continue; }
       // The detached halves and wall panels replace the solid house during pickup.
       if (o.type.id==='wheel' && !reducedMotion?.matches) { hideInstance(o); continue; }
@@ -3544,6 +3656,10 @@ function createRenderer(THREE, canvas, opts) {
   const FURNISHED = { house: 18, bighouse: 26, barn: 14, church: 22, shed: 6, rv: 8, bus: 10 };
   // react to game events (visual side only)
   function onEvent(e, G) {
+    if(e.kind==='thaw' && !reducedMotion?.matches) {
+      const o=G.objs[e.id];
+      emitParticles(10,o.x,o.size*.5,o.z,2+o.size,3+o.size,.1*o.size,[0x55dafa,0xedffff],false,.52);
+    }
     fragments.onEvent(e, G);
     if (e.kind === 'pull' && G.stage === 'solar' && G.objs[e.id].orbit && !reducedMotion?.matches) {
       tides ??= createTides(THREE, scene, reducedMotion);
@@ -4164,6 +4280,95 @@ function openBook({ pages, unlocked, selected, onSelect, onClose }) {
   const current = pageButtons[firstPage];
   navigation.scrollLeft = current.offsetLeft - (navigation.clientWidth - current.offsetWidth) / 2;
 }
+// Town abilities use the same eligibility, collection and scoring path as a
+// normal pull. No effect can finish a level, buy time or multiply a bonus.
+const POWER_NAMES = {Fire:'Fire trail',Electric:'Chain lightning',Ice:'Freeze & shatter',Gold:'Gold +50',Galaxy:'Gravity well'};
+const POWER_SECONDS = 1.5;
+function triggerPower(G,o) {
+  if(G.stage!=='town' || !POWER_NAMES[G.skin] || G.comboCount%5 || o.assisted ||
+      G.levelT<G.nextPower || G.superSized || G.timedOut || G.won) return;
+  const burst=G.burst={kind:G.skin, start:G.levelT, targets:[], path:[], lastMark:-1, remaining:3};
+  G.nextPower=G.levelT+4;
+  if(G.rush) return; // Rush always keeps the original shared three-object gust.
+  if(G.skin==='Gold') { G.points+=50; G.gold+=50; }
+  if(G.skin==='Electric' || G.skin==='Ice') {
+    const radius=G.funnelR()*(G.skin==='Ice'?4.8:5.8);
+    const candidates=G.nearby(G.pos.x,G.pos.z,radius,[]);
+    const distance=o=>Math.hypot(o.x-G.pos.x,o.z-G.pos.z);
+    candidates.sort((a,b)=>distance(a)-distance(b));
+    for(const target of candidates) {
+      if(distance(target)>radius) break;
+      if(assist(G,target,burst,G.skin) && G.skin==='Ice') target.frozen=.42;
+      if(!burst.remaining) break;
+    }
+  }
+}
+function assist(G,o,effect,kind) {
+  if(!effect.remaining || o.state || o.size>G.power || o===G.goalRef || G.rush || G.won || G.timedOut) return false;
+  o.assisted=kind;
+  effect.remaining--;
+  if(effect.targets) effect.targets.push(o);
+  beginAbsorb(G,o,Math.hypot(o.x-G.pos.x,o.z-G.pos.z));
+  return true;
+}
+function stepPowers(G) {
+  if(G.stage!=='town') return;
+  if(G.won || G.timedOut) { G.burst=null; G.sisters=null; return; }
+  const fr=G.funnelR(), burst=G.burst;
+  if(burst) {
+    const age=G.levelT-burst.start;
+    if(age>=POWER_SECONDS) G.burst=null;
+    else if(burst.kind==='Fire') {
+      // At most ten moving embers, each fading after half a second.
+      const path=burst.path;
+      while(path.length && age-path[0].at>.54) path.shift();
+      if(age-burst.lastMark>=.06) {
+        path.push({x:G.pos.x,z:G.pos.z,at:age});
+        burst.lastMark=age;
+      }
+      if(!G.rush && burst.remaining) {
+        for(const p of path) {
+          const r=fr*2.85;
+          for(const o of G.nearby(p.x,p.z,r,G.powerNear)) {
+            if(Math.hypot(o.x-p.x,o.z-p.z)<r) assist(G,o,burst,'Fire');
+            if(!burst.remaining) break;
+          }
+          if(!burst.remaining) break;
+        }
+      }
+    } else if(!G.rush && burst.kind==='Galaxy' && burst.remaining) {
+      const radius=fr*(2+4*Math.sin(Math.PI*age/POWER_SECONDS));
+      for(const o of G.nearby(G.pos.x,G.pos.z,radius,G.powerNear)) {
+        if(Math.hypot(o.x-G.pos.x,o.z-G.pos.z)<radius) assist(G,o,burst,'Galaxy');
+        if(!burst.remaining) break;
+      }
+    }
+  }
+  // One split per F5, including a short outward and inward spiral. The
+  // funnels use the same coordinates for drawing and pickup collisions.
+  if(G.tier>=6 && !G.split && G.lastInputTick>=0) {
+    G.split=true;
+    G.sisters={start:G.levelT,remaining:9,eyes:[{},{},{}]};
+  }
+  const orbit=G.sisters;
+  if(!orbit) return;
+  const t=G.levelT-orbit.start;
+  if(t>=4.5) {G.sisters=null;return;}
+  const spread=clamp(Math.min(t/.55,(4.5-t)/.85),0,1);
+  orbit.scale=spread*(2-spread);
+  const r=fr*3.55*orbit.scale;
+  for(let i=0;i<3;i++) {
+    const a=i*TAU/3+t*2.15, eye=orbit.eyes[i];
+    eye.x=G.pos.x+Math.cos(a)*r;
+    eye.z=G.pos.z+Math.sin(a)*r;
+    if(G.rush || !orbit.remaining || spread<.65) continue;
+    const reach=fr*.83;
+    for(const o of G.nearby(eye.x,eye.z,reach,G.powerNear)) {
+      if(Math.hypot(o.x-eye.x,o.z-eye.z)<reach) assist(G,o,orbit,'F5');
+      if(!orbit.remaining) break;
+    }
+  }
+}
 // Use the local calendar so retries in the same town have the same layout all day.
 function rushDay(date = new Date()) {
   return date.getFullYear()*10000 + (date.getMonth()+1)*100 + date.getDate();
@@ -4184,6 +4389,7 @@ function scorePickup(G, o) {
   G.multiplier = Math.min(5, 1 + Math.floor(G.comboCount / 5));
   G.points += 10 * o.type.tier * G.multiplier;
   G.hits++;
+  triggerPower(G,o);
   if (!G.rush) return;
   if (!G.rush.bonus && G.hits >= G.rush.target) {
     G.rush.bonus = true;
@@ -4199,13 +4405,14 @@ function scorePickup(G, o) {
     if (other.state !== 0 || other.size > G.power) continue;
     const d = Math.hypot(other.x-G.pos.x,other.z-G.pos.z);
     if (d > radius) continue;
+    if(G.burst && G.burst.targets.length<3) G.burst.targets.push(other);
     beginAbsorb(G,other,d);
     if (++pulled === 3) break;
   }
 }
 function createSkins(readStore, writeStore) {
   const key = 'twisty-skins-v1';
-  const buildings = new Set('shed house bighouse barn silo church elevator gingerhouse igloo icecastle castle tower'.split(' '));
+  const buildings = new Set('shed house bighouse barn silo church elevator gingerhouse igloo icecastle castle tower kiosk hotel lifeguard'.split(' '));
   const planets = new Set([...SOLAR_ORBITS.map(body => body.id), 'pluto', 'gasdwarf', 'giant', 'g_rogue', 'g_iceworld']);
   const worlds = [null, ...TUNING.THEME_ORDER, 'all'];
   let saved;
@@ -4255,6 +4462,7 @@ function createSkins(readStore, writeStore) {
   }
   let current, renderer, open;
   function apply(G, R) {
+    G.skin = state.selected;
     current = G;
     renderer = R;
     if (state.selected === 'Classic') return R.setColor(G.colorId);
@@ -4284,7 +4492,7 @@ function createSkins(readStore, writeStore) {
     dialog.id = 'skin-picker';
     dialog.setAttribute('aria-labelledby', 'skin-heading');
     dialog.innerHTML = '<header><strong id="skin-heading">Tornado skins</strong><button type="button" class="book-link">Done</button></header>' +
-      '<p>Choose a skin, then tap a color to mix your shade and play.</p><section></section>';
+      '<p>Chain 5 pickups to use a power in town. Rush keeps the same combo gust for every skin.</p><section></section>';
     dialog.querySelector('button').onclick = () => dialog.close();
     for (const item of list()) {
       const card = document.createElement('button');
@@ -4292,7 +4500,8 @@ function createSkins(readStore, writeStore) {
       card.disabled = !item.unlocked;
       card.style.setProperty('--accent', item.color);
       card.setAttribute('aria-pressed', String(state.selected === item.name));
-      const detail = state.selected === item.name ? '✓ Selected' : item.unlocked ? 'Choose' :
+      const detail = item.unlocked ?
+        (state.selected === item.name ? '✓ ' : '') + (POWER_NAMES[item.name] || 'Original colors') :
         item.goal + (item.total > 1 ? ' · ' + item.value + '/' + item.total : '');
       card.innerHTML = '<span aria-hidden="true">' + item.icon + '</span>' + item.name + '<small>' + detail + '</small>';
       if (!item.unlocked) {
@@ -4530,7 +4739,7 @@ function boot() {
     const ranked = !e.timedOut && G.lastInputTick >= 0;
     const newBest = ranked && (prev === null || t < prev - 1e-6);
     if (newBest) setBest(G.timerMode, G.stage, t);
-    app.runLevels[G.stage] = { t, ranked, newBest, mode: G.timerMode };
+    app.runLevels[G.stage] = { t, ranked, newBest, mode: G.timerMode, points:G.points, gold:G.gold };
     if (newBest && prev !== null) { showToast('★ New best ' + formatDuration(t)); app.audio.chime(); }
   }
   const timerPick = document.getElementById('timer-pick');
@@ -4570,7 +4779,9 @@ function boot() {
     const chain = document.getElementById('chain');
     chain.hidden = G.comboCount < 2;
     if (!chain.hidden) {
-      readout('chain-label', G.comboCount + ' combo' + (G.rush ? ' · ' + G.multiplier + '× points' : ''));
+      const detail=G.rush ? G.multiplier + '× points' : G.burst ? POWER_NAMES[G.burst.kind] :
+        G.skin==='Gold' && town ? G.points.toLocaleString()+' pts' : '';
+      readout('chain-label', G.comboCount + ' combo' + (detail ? ' · '+detail : ''));
       chain.lastElementChild.style.transform = 'scaleX(' + Math.min(1,(G.comboUntil-G.levelT)/COMBO_WINDOW) + ')';
     }
     const strength = app.G.tier - 1;
@@ -4652,6 +4863,8 @@ function boot() {
     const found = app.finishedFinds;
     readout('run-discoveries', 'Collection book · ' + found + (found === 1 ? ' new find' : ' new finds') +
       ' · ' + earned + '/3 goals in ' + Discoveries.worlds[app.finishedWorld].name + (rewards.length ? ' · Unlocked ' + rewards.join(' + ') : ''));
+    const townScore=app.completedLevels?.town;
+    if(townScore?.gold) document.getElementById('run-discoveries').append(' · '+townScore.points.toLocaleString()+' town points (+'+townScore.gold+' Gold)');
     fillLevelTable(app.completedLevels||{});
     // The biggest black hole pulls you in on Long.
     document.getElementById('results-title').textContent = app.completedSwallowed ? 'Swallowed by the black hole!' : 'What a whirlwind!';

@@ -18,6 +18,7 @@ function scorePickup(G, o) {
   G.multiplier = Math.min(5, 1 + Math.floor(G.comboCount / 5));
   G.points += 10 * o.type.tier * G.multiplier;
   G.hits++;
+  triggerPower(G,o);
   if (!G.rush) return;
   if (!G.rush.bonus && G.hits >= G.rush.target) {
     G.rush.bonus = true;
@@ -33,6 +34,7 @@ function scorePickup(G, o) {
     if (other.state !== 0 || other.size > G.power) continue;
     const d = Math.hypot(other.x-G.pos.x,other.z-G.pos.z);
     if (d > radius) continue;
+    if(G.burst && G.burst.targets.length<3) G.burst.targets.push(other);
     beginAbsorb(G,other,d);
     if (++pulled === 3) break;
   }

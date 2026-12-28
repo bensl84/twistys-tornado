@@ -34,6 +34,7 @@ function createGame(seed, stageId, colorId, timerMode, theme) {
     hitstop: 0, slowmo: 0, timeScale: 1, fovPunch: 0, shake: 0, shakeSeed: 0,
     camDist: 0, camDistTarget: 0, camPitch: TUNING.CAM_PITCH, focus: { x: 0, z: 0 }, camPos: { x: 0, y: 0, z: 0 },
     events: [],                                // {t, kind, size, tier, id}
+    skin:'Classic', burst:null, nextPower:0, gold:0, sisters:null, split:false, powerNear:[],
     points: 0, hits: 0, comboCount: 0, comboUntil: 0, bestChain: 0, multiplier: 1,
     absorbCount: 0, tierUps: 0, won: false, winT: null, firstAbsorbOfTier: {},
     timerMode: Object.hasOwn(TUNING.LEVEL_TIMERS, timerMode) ? timerMode : TUNING.LEVEL_TIMER_DEFAULT, levelT: 0, levelLimit: 0, levelWinT: null,
@@ -234,9 +235,15 @@ function stepGame(G, clockSeconds = DT) {
   } else { G.stuckT = 0; G.bestDF = Infinity; }
   if (G.stuckT > T.STUCK_S) { G.stuckT = 0; G.bestDF = Infinity; G.squeeze = T.SQUEEZE_S; G.emit('squeeze', {}); }
   G.prevX = G.pos.x; G.prevZ = G.pos.z;
+  stepPowers(G);
   // ---- absorbing objects spiral in ----
   for (let i = G.absorbing.length - 1; i >= 0; i--) {
     const o = G.absorbing[i];
+    if(o.frozen>0) {
+      o.frozen-=dt;
+      if(o.frozen<=0) G.emit('thaw',{id:o.id});
+      continue;
+    }
     o.absorbT += dt / o.absorbDur;
     if (o.absorbT >= 1) { G.absorbing.splice(i, 1); finishAbsorb(G, o); }
   }
@@ -354,7 +361,9 @@ function updateCamera(G, dt) {
   const lx = sp > 0.01 ? G.vel.x / Math.max(sp, 1e-6) * Math.min(1, sp / ms) : 0, lz = sp > 0.01 ? G.vel.z / Math.max(sp, 1e-6) * Math.min(1, sp / ms) : 0;
   const fx = G.pos.x + lx * G.camDist * T.CAM_LOOK_AHEAD, fz = G.pos.z + lz * G.camDist * T.CAM_LOOK_AHEAD - G.camDist * T.CAM_FORWARD;
   G.focus.x += (fx - G.focus.x) * k; G.focus.z += (fz - G.focus.z) * k;
-  G.camPos.x = G.focus.x; G.camPos.y = Math.sin(G.camPitch) * G.camDist; G.camPos.z = G.focus.z + Math.cos(G.camPitch) * G.camDist;
+  // Pull back for the three satellite funnels without changing speed scaling.
+  const viewDistance=G.camDist*(1+.31*(G.sisters?.scale||0));
+  G.camPos.x = G.focus.x; G.camPos.y = Math.sin(G.camPitch) * viewDistance; G.camPos.z = G.focus.z + Math.cos(G.camPitch) * viewDistance;
 }
 
 

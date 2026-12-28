@@ -8,8 +8,8 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "check": "node scripts/build.mjs --check",
-    "test": "node --test scripts/level-timer.test.mjs scripts/worlds.test.mjs scripts/discoveries.test.mjs scripts/run-stats.test.mjs scripts/space.test.mjs scripts/graphics.test.mjs metrics/server.test.mjs scripts/rush.test.mjs scripts/storm-debris.test.mjs scripts/skins.test.mjs",
-    "test:browser": "node --test --test-concurrency=1 scripts/context-loss.test.mjs scripts/web-journeys.test.mjs scripts/rush-browser.test.mjs",
+    "test": "node --test scripts/level-timer.test.mjs scripts/worlds.test.mjs scripts/discoveries.test.mjs scripts/run-stats.test.mjs scripts/space.test.mjs scripts/graphics.test.mjs metrics/server.test.mjs scripts/rush.test.mjs scripts/storm-debris.test.mjs scripts/skins.test.mjs scripts/beach.test.mjs",
+    "test:browser": "node --test --test-concurrency=1 scripts/context-loss.test.mjs scripts/web-journeys.test.mjs scripts/rush-browser.test.mjs scripts/beach-browser.test.mjs",
     "playtest": "node metrics/local.mjs",
     "sim": "node sim.mjs"
   },

@@ -1,6 +1,6 @@
 function createSkins(readStore, writeStore) {
   const key = 'twisty-skins-v1';
-  const buildings = new Set('shed house bighouse barn silo church elevator gingerhouse igloo icecastle castle tower'.split(' '));
+  const buildings = new Set('shed house bighouse barn silo church elevator gingerhouse igloo icecastle castle tower kiosk hotel lifeguard'.split(' '));
   const planets = new Set([...SOLAR_ORBITS.map(body => body.id), 'pluto', 'gasdwarf', 'giant', 'g_rogue', 'g_iceworld']);
   const worlds = [null, ...TUNING.THEME_ORDER, 'all'];
   let saved;
@@ -50,6 +50,7 @@ function createSkins(readStore, writeStore) {
   }
   let current, renderer, open;
   function apply(G, R) {
+    G.skin = state.selected;
     current = G;
     renderer = R;
     if (state.selected === 'Classic') return R.setColor(G.colorId);
@@ -79,7 +80,7 @@ function createSkins(readStore, writeStore) {
     dialog.id = 'skin-picker';
     dialog.setAttribute('aria-labelledby', 'skin-heading');
     dialog.innerHTML = '<header><strong id="skin-heading">Tornado skins</strong><button type="button" class="book-link">Done</button></header>' +
-      '<p>Choose a skin, then tap a color to mix your shade and play.</p><section></section>';
+      '<p>Chain 5 pickups to use a power in town. Rush keeps the same combo gust for every skin.</p><section></section>';
     dialog.querySelector('button').onclick = () => dialog.close();
     for (const item of list()) {
       const card = document.createElement('button');
@@ -87,7 +88,8 @@ function createSkins(readStore, writeStore) {
       card.disabled = !item.unlocked;
       card.style.setProperty('--accent', item.color);
       card.setAttribute('aria-pressed', String(state.selected === item.name));
-      const detail = state.selected === item.name ? '✓ Selected' : item.unlocked ? 'Choose' :
+      const detail = item.unlocked ?
+        (state.selected === item.name ? '✓ ' : '') + (POWER_NAMES[item.name] || 'Original colors') :
         item.goal + (item.total > 1 ? ' · ' + item.value + '/' + item.total : '');
       card.innerHTML = '<span aria-hidden="true">' + item.icon + '</span>' + item.name + '<small>' + detail + '</small>';
       if (!item.unlocked) {

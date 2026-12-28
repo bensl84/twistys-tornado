@@ -12,3 +12,11 @@ const preview=build()
   .replace('localStorage.setItem(k, v)', 'sessionStorage.setItem("beach-preview-"+k, v)')
   .replace("if ('serviceWorker' in navigator", "if (false && 'serviceWorker' in navigator");
 writeFileSync(join(dest,'index.html'),preview);
+
+// The second entry point supplies a synthetic completed book of skin
+// requirements in a separate session namespace. No existing save is read.
+const starter=JSON.stringify({buildings:100,planets:100,combo:25,selected:'Fire',
+  wins:[null,'animals','dinos','candy','snow','castle','all']});
+const powers=preview.replaceAll('beach-preview-', 'power-preview-')
+  .replace("readStore(key, '{}')","readStore(key, "+JSON.stringify(starter)+")");
+writeFileSync(join(dest,'Powers.html'),powers);

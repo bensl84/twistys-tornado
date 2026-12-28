@@ -68,7 +68,7 @@ test('one-finger Beach City crossing, return, pier, cruise ship, space and Rush'
       assert.equal(await page.evaluate(()=>__app.G.objs.find(o=>o.type.id==='wheel').state),1);
       await shot('wheel');
       await page.evaluate(()=>{step(45);stageAt(22,-56,25);step(36);});
-      await page.evaluate(()=>step(10,500));
+      await page.evaluate(()=>step(15,500));
       assert.equal(await page.evaluate(()=>__app.G.stage),'solar');
       await shot('space');
       // Play all remaining clock handoffs and verify a bonus-world replay
@@ -96,4 +96,81 @@ test('one-finger Beach City crossing, return, pier, cruise ship, space and Rush'
       await page.close();
     }
   } finally {await browser.close();}
+});
+
+test('1.2 saves, five real skin buttons, F5 return and unchanged original records', {timeout:180000}, async()=>{
+  const browser=await chromium.launch(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+  try {
+    const page=await browser.newPage({offline:true,hasTouch:true,viewport:{width:390,height:844}});
+    const errors=[];
+    page.on('pageerror',e=>errors.push(String(e)));
+    page.on('console',m=>{if(m.type()==='error') errors.push(m.text().slice(-400));});
+    const tap=s=>page.locator(s).tap({force:true,timeout:4000});
+    const shot=async name=>{if(process.env.BEACH_SHOTS) await page.screenshot({path:process.env.BEACH_SHOTS+'/390-'+name+'.jpg',quality:91});};
+    await page.addInitScript(()=>{
+      let t=0,id=0;
+      const pending=new Map();
+      Object.defineProperty(performance,'now',{value:()=>t});
+      window.requestAnimationFrame=f=>{pending.set(++id,f);return id;};
+      window.cancelAnimationFrame=i=>pending.delete(i);
+      window.step=(n=1,ms=50)=>{while(n-->0){t+=ms;const fs=[...pending.values()];pending.clear();for(const f of fs)f(t);}};
+      if(!localStorage.getItem('twisty-loop-v1')) {
+        const skins={buildings:100,planets:100,combo:25,selected:'Gold',wins:[null,'animals','dinos','candy','snow','castle','all']};
+        localStorage.setItem('twisty-loop-v1','6');
+        localStorage.setItem('twisty-skins-v1',JSON.stringify(skins));
+        localStorage.setItem('twisty-best-v1','{"normal":{"town":12,"run":155}}');
+        localStorage.setItem('twisty-rush-v1','[817,0,0,0,0,0,1630]');
+        const legacyBook=Array.from({length:8},()=>({}));
+        legacyBook[0].leaf=4;
+        legacyBook[7]={moon:1,g_reddwarf:2};
+        localStorage.setItem('twisty-book-v1',JSON.stringify(legacyBook));
+      }
+    });
+    await page.goto(new URL('../index.html',import.meta.url).href);
+    assert.match(await page.locator('#skins-open').textContent(),/Gold/);
+    for(const [index,skin] of ['Fire','Electric','Ice','Gold','Galaxy'].entries()) {
+      if(index)await page.reload();
+      await tap('#skins-open');
+      assert.equal(await page.locator('#skin-picker button:disabled').count(),0);
+      await tap('#skin-picker section button:nth-child('+(index+2)+')');
+      await tap('#world-book');await tap('.book-worlds button:nth-child(8)');await tap('.book-choose');
+      await page.waitForFunction(()=>document.querySelector('#world-choice').textContent.includes('Beach'),null,{polling:50,timeout:3000});
+      await tap('[data-color=blue]');
+      await page.evaluate(()=>step(2));
+      await page.touchscreen.tap(195,500);
+      await page.evaluate(()=>{
+        const g=__app.G;
+        g.power=1.3;TornadoGame.checkTierUps(g);
+        for(const o of g.objs.filter(o=>o.type.id==='beachball'&&o.state===0&&o.x>60).slice(0,5))TornadoGame.finishAbsorb(g,o);
+        step(6);
+      });
+      assert.deepEqual(errors,[]);
+      assert.equal(await page.evaluate(()=>__app.G.burst?.kind),skin);
+      await shot(skin);
+      await tap('#web-pause');
+      const before=await page.evaluate(()=>__app.G.levelT);
+      await page.evaluate(()=>step(1,65000));
+      assert.equal(await page.evaluate(()=>__app.G.levelT),before);
+      await tap('#resume-game');
+      await page.evaluate(()=>step(33));
+      assert.equal(await page.evaluate(()=>__app.G.burst),null);
+    }
+    await page.evaluate(()=>{
+      const g=__app.G;
+      g.power=24;TornadoGame.checkTierUps(g);
+      g.camDist=g.camDistTarget=10+11*24;
+      step(24);
+    });
+    assert.equal(await page.evaluate(()=>__app.G.sisters.eyes.length),3);
+    await shot('F5');
+    await page.evaluate(()=>step(75));
+    assert.equal(await page.evaluate(()=>__app.G.sisters),null);
+    const snapshot=await page.evaluate(()=>{
+      const get=k=>JSON.parse(localStorage.getItem('twisty-'+k+'-v1'));
+      const book=get('book');
+      return [get('loop'),get('best').normal,get('rush'),book[0].leaf,book[7].beachball,book[8].moon,book[8].g_reddwarf,get('skins').wins.length];
+    });
+    assert.deepEqual(snapshot,[6,{town:12,run:155},[817,0,0,0,0,0,1630],4,1,1,2,7]);
+    assert.deepEqual(errors,[]);
+  }finally{await browser.close();}
 });

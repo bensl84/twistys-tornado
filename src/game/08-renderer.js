@@ -742,7 +742,7 @@ function createRenderer(THREE, canvas, opts) {
   const ENVS = { town: { sky: 0xb8cbdc }, solar: { sky: 0x05060f }, galaxy: { sky: 0x08051a }, universe: { sky: 0x020208 } };
   // Discovery worlds: snow and candy towns get their own ground; every other town keeps the grass texture.
   const groundTint = { snow: 0xf1f6fb, candy: 0xf7cfe2 };
-  let coast;
+  let coast, powers;
   function setTheme(theme) {
     if(theme==='beach') {
       coast ??= createCoast(THREE,scene);
@@ -926,6 +926,8 @@ function createRenderer(THREE, canvas, opts) {
       scene.fog.near *= (1 - night) ** 6;
       scene.fog.far = lerp(fr * depth, scene.fog.far, (1 - night) ** 6);
     }
+    if(G.burst||G.sisters) powers ??= createPowerEffects(THREE,scene,funnel,core);
+    powers?.update(G,reducedMotion?.matches);
     if (coast?.group.visible) coast.update(G,reducedMotion?.matches,fold);
     const liveCore = isBH || fold > 0;
     funnel.visible = core.visible = fold < 1;
@@ -1004,6 +1006,7 @@ function createRenderer(THREE, canvas, opts) {
     if (G.stage === 'solar') tides?.update(G, rdt, bhCenter);
     // absorbing objects: anticipation (lift + shake), then spiral in, shrink, tumble
     for (const o of G.absorbing) {
+      if(o.frozen>0) {setInstance(o,o.x,0,o.z,o.ry,0,0,o.scale); continue;}
       if (G.stage === 'solar' && tides?.active(o)) { hideInstance(o); continue; }
       // The detached halves and wall panels replace the solid house during pickup.
       if (o.type.id==='wheel' && !reducedMotion?.matches) { hideInstance(o); continue; }
@@ -1066,6 +1069,10 @@ function createRenderer(THREE, canvas, opts) {
   const FURNISHED = { house: 18, bighouse: 26, barn: 14, church: 22, shed: 6, rv: 8, bus: 10 };
   // react to game events (visual side only)
   function onEvent(e, G) {
+    if(e.kind==='thaw' && !reducedMotion?.matches) {
+      const o=G.objs[e.id];
+      emitParticles(10,o.x,o.size*.5,o.z,2+o.size,3+o.size,.1*o.size,[0x55dafa,0xedffff],false,.52);
+    }
     fragments.onEvent(e, G);
     if (e.kind === 'pull' && G.stage === 'solar' && G.objs[e.id].orbit && !reducedMotion?.matches) {
       tides ??= createTides(THREE, scene, reducedMotion);

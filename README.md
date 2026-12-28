@@ -26,6 +26,16 @@ Current limitations are recorded rather than hidden:
 
 See [the last full audit (v10)](docs/audit.md) for category ratings, evidence, risks, and the documentation ownership map.
 
+## 1.3 local playtest
+
+Choose **Worlds & collection book → Beach City**, then tap a color. Drag up into the waves, stay in the water briefly, and sweep back onto the sand. The flood can catch up to eight eligible objects over 1.6 seconds. Head left along the shore for the pier. Grow big enough to tear apart the Ferris wheel, then take the cruise ship into space. The beach has its own book page, three goals, best times and Rush record. A complete trip returns to Beach City. Original town progression and the seven-town Gold requirement stay independent.
+
+In Classic towns, every fifth combo pickup can trigger a 1.5-second power with a four-second cooldown. Fire leaves a collecting trail, Electric strikes nearby objects, Ice freezes and shatters them, Galaxy pulls objects inward, and Gold gives 50 flat points. Each collecting power can pull at most three eligible objects. F5 splits once into three smaller funnels, collects up to nine extra objects and rejoins over 4.5 seconds. Rush uses the same gust, multiplier and scoring rules for all skins. The skin and F5 effects in Rush are visual only.
+
+From the isolated worktree, run `node scripts/beach-preview.mjs` to rebuild the two offline previews in the sibling `Preview-Beach` folder. Open `index.html` for ordinary unlocks or `Powers.html` to try all five skins immediately. Each preview keeps a separate tab session. The generated game uses the ordinary save keys and never pre-unlocks the skins.
+
+Use `npm test` for simulation and save checks, `npm run test:browser` for touch journeys and `node scripts/beach-performance.mjs` after preview generation to measure both layouts in local Chrome. Set `BROWSER_EXECUTABLE` to the Chrome binary if needed. The browser measurements cover desktop rendering at phone and tablet dimensions. Physical-device testing is separate.
+
 ## 1.2 playtest
 
 Select **Rush**, then a tornado color. Each town has a daily layout and a separate local best score. Sweep up the daily target for eight extra seconds on the 60-second clock. The tower scores like any other pickup. Only the regular game advances worlds.

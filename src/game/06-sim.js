@@ -19,13 +19,14 @@ function formatDuration(seconds) {
 function formatPercent(value) { const p=clamp(value,0,100);return p>0&&p<.1?'<0.1%':`${(Math.floor(p*10+1e-9)/10).toFixed(1)}%`; }
 function createGame(seed, stageId, colorId, timerMode, theme) {
   stageId = stageId || 'town';
-  const ST = STAGES[stageId];
+  const ST = stageId==='town' && theme==='beach' ? BEACH : STAGES[stageId];
   const sp = ST.startPos();
   const G = {
     seed, tick: 0, time: 0,       // time = simulated seconds (advances by DT * timeScale per tick; hitstop freezes it)
     stage: stageId, stageDef: ST, colorId: colorId || 'blue',
-    theme: stageId === 'town' && (theme === 'all' || TUNING.THEMES[theme]) ? theme : null,
+    theme: stageId === 'town' && (theme === 'beach' || theme === 'all' || TUNING.THEMES[theme]) ? theme : null,
     objs: ST.generate(seed, stageId === 'town' ? theme : null),
+    wet:false, water:0, soak:0, flood:0, sweeps:0, waveRadius:0,
     power: ST.startPower(), tier: 1,
     pos: { x: sp[0], z: sp[1] }, vel: { x: 0, z: 0 }, acc: { x: 0, z: 0 }, heading: 0, speed: 0,
     finger: { down: false, x: 0, z: 0 },       // ground-plane target
@@ -142,7 +143,9 @@ function stepGame(G, clockSeconds = DT) {
   // ---- movement: chase the finger with momentum + turn rate (heading/speed model) ----
   const ss = G.speedScale();
   let anchored = false; for (let i = 0; i < G.absorbing.length; i++) if (G.absorbing[i].size >= G.power * T.ANCHOR_FRAC) { anchored = true; break; }
-  const maxSpeed = T.MAX_SPEED * ss * (anchored ? T.ANCHOR_SPEED : 1), accel = T.ACCEL * ss, decel = T.DECEL * ss;
+  // Small floating pickups shouldn't pin the player in the surf.
+  const drag=G.theme==='beach' && G.power<2.4 ? .76 : T.ANCHOR_SPEED;
+  const maxSpeed = T.MAX_SPEED * ss * (anchored ? drag : 1), accel = T.ACCEL * ss, decel = T.DECEL * ss;
   const pvx = G.vel.x, pvz = G.vel.z;
   if (G.finger.down) {
     const dx = G.finger.x - G.pos.x, dz = G.finger.z - G.pos.z;
@@ -176,10 +179,11 @@ function stepGame(G, clockSeconds = DT) {
   G.pos.x += G.vel.x * dt; G.pos.z += G.vel.z * dt;
   if (G.swallowT > 0 || G.swallowed) pinSwallow(G); // being pulled in (and staying in) overrides steering
 
+  if (G.theme==='beach') stepShore(G,dt);
   // ---- object interaction ----
   const fr = G.funnelR();
   const pullR = fr * T.PULL_RADIUS, rattleR = fr * T.RATTLE_RADIUS, blockR = fr * T.BLOCK_RADIUS;
-  const search = Math.max(pullR, rattleR, blockR) + 10;
+  const search = Math.max(pullR, rattleR, blockR, G.waveRadius) + 10;
   G.nearby(G.pos.x, G.pos.z, search, _near);
   let blocked = false;
   if (G.squeeze > 0) G.squeeze -= dt;
@@ -190,6 +194,11 @@ function stepGame(G, clockSeconds = DT) {
     const d = Math.hypot(dx, dz);
     if (o.size <= G.power) {
       if (d < pullR + o.foot) beginAbsorb(G, o, d);
+      else if (G.sweeps && d < G.waveRadius + o.foot && o.z >= shoreline(o.x) && o!==G.goalRef) {
+        G.sweeps--;
+        o.assisted=true;
+        beginAbsorb(G,o,d);
+      }
     } else {
       if (o.type.blocks && d < blockR + o.foot && G.squeeze <= 0) {
         // slide around solid too-big objects (no damage, no fail state)
@@ -263,6 +272,7 @@ function beginAbsorb(G, o, d) {
   o.state = 1; o.absorbT = 0;
   const frac = clamp(o.size / G.power, 0, 1);
   o.absorbDur = lerp(TUNING.SPIRAL_S, TUNING.SPIRAL_S_BIG, frac);
+  if(o.type.id==='wheel') o.absorbDur=1.65;
   o.spiralA = Math.atan2(o.z - G.pos.z, o.x - G.pos.x); o.spiralR = d; o.startX = o.x; o.startZ = o.z;
   G.absorbing.push(o);
   G.emit('pull', { size: o.size, tier: o.type.tier, id: o.id, frac });
@@ -347,3 +357,23 @@ function updateCamera(G, dt) {
   G.camPos.x = G.focus.x; G.camPos.y = Math.sin(G.camPitch) * G.camDist; G.camPos.z = G.focus.z + Math.cos(G.camPitch) * G.camDist;
 }
 
+
+function stepShore(G,dt) {
+  const depth=shoreline(G.pos.x)-G.pos.z;
+  G.flood=Math.max(0,G.flood-dt);
+  if(depth>.28 && !G.wet) {
+    G.wet=true;
+    G.flood=0;
+  } else if(depth<-.28 && G.wet) {
+    G.wet=false;
+    if(G.soak>=.18) {
+      G.flood=1.6;
+      G.sweeps=8;
+    }
+    G.soak=0;
+  }
+  if(G.wet) G.soak=Math.min(1,G.soak+dt);
+  G.water=clamp(G.water+(G.wet?4:-2.6)*dt,0,1);
+  const age=1-G.flood/1.6;
+  G.waveRadius=G.flood ? Math.min(38,2.7+G.funnelR()*3.7)*Math.sin(Math.PI*age**.75) : 0;
+}

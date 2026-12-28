@@ -7,9 +7,9 @@ function generateWorld(seed, theme) {
   const R = TUNING.WORLD_RADIUS;
   const [sx, sz] = TUNING.START_POS;
   function add(typeId, x, z, ry, sizeMul) {
-    const t = TYPE_BY_ID[typeId];
+    const t = (theme==='beach'?BEACH.byId:TYPE_BY_ID)[typeId];
     if (x * x + z * z > R * R) return null;
-    const jit = t.id === 'tower' ? 1 : 1 + (rnd() * 2 - 1) * TUNING.SIZE_JITTER; // the goal is exactly its listed size
+    const jit = t.id === 'tower' || t.id === 'cruise' ? 1 : 1 + (rnd() * 2 - 1) * TUNING.SIZE_JITTER; // the goal is exactly its listed size
     const o = {
       id: objs.length, type: t, x, z, ry: ry || 0,
       scale: jit * (sizeMul || 1), size: t.size * jit * (sizeMul || 1), foot: t.foot * jit * (sizeMul || 1),
@@ -21,6 +21,7 @@ function generateWorld(seed, theme) {
     objs.push(o);
     return o;
   }
+  if (theme==='beach') { populateBeach(add,rnd); return objs; }
   const scatter = (typeId, cx, cz, radius, n) => { for (let i = 0; i < n; i++) { const a = rnd() * TAU, r = Math.sqrt(rnd()) * radius; add(typeId, cx + Math.cos(a) * r, cz + Math.sin(a) * r, rnd() * TAU); } };
   const RS = TUNING.ROAD_SPACING;
   const roadsX = [], roadsZ = [];
@@ -155,3 +156,64 @@ function generateWorld(seed, theme) {
   return objs.filter(o => o.state !== 2).map((o, i) => (o.id = i, o));
 }
 
+
+// Keep the mean water line in sync with the coast shader. The moving foam
+// straddles this edge, and a dead band keeps a stationary funnel from flipping.
+function shoreline(x) { return 20 + 2.4*Math.sin((x-22)*.082) + .55*Math.sin((x-22)*.245); }
+function populateBeach(add, rnd) {
+  const pick = ids => ids[Math.floor(rnd()*ids.length)];
+  const loose = (id,x,z) => add(id,x,z,rnd()*TAU);
+  const small = ['beachball','pail','float','surfboard'];
+  // A strand of starter pickups crosses the water right in front of the player.
+  for (let i=0; i<17; i++) {
+    const z = 23-i*.98;
+    loose(i<9 ? 'beachball' : 'float',22+.34*Math.sin(i*1.6),z);
+    if(i%2===0) for (const side of [-1,1]) {
+      loose(pick(i<6 ? small.slice(0,2) : small),22+side*(1.1+rnd()),z+.38);
+    }
+  }
+  for (const x of [18.7,25.5]) {
+    loose('parasol',x,23.1); loose('surfboard',x,20.6); loose('jetski',x,15);
+  }
+  // Broad strands of ascending sizes instead of inland streets.
+  for (let i=-42; i<=42; i++) {
+    const x=22+i*9, z=shoreline(x);
+    if (Math.abs(x+12)<7) continue;
+    for (let j=0;j<12;j++) {
+      const u=x+rnd()*8-4, v=z+rnd()*22-11;
+      if(Math.abs(u-22)>4) loose(pick(small),u,v);
+    }
+    if (i) {
+      loose('parasol',x,z+2); loose('parasol',x+3,z+6);
+      loose('jetski',x-2,z-6); loose('jetski',x+2,z-10);
+    }
+    loose('palm',x+2,33);
+    if(i) add(i%3 ? 'kiosk' : 'lifeguard',x-2,30,Math.PI);
+    add('kiosk',x,42,Math.PI);
+    if(i%2 && Math.abs(x+12)>10) add('catamaran',x+rnd()*5,z-18-rnd()*6,rnd()*2-1);
+  }
+  for(let ix=-17; ix<=17; ix++) {
+    const x=ix*22;
+    for(let j=0;j<7;j++) {
+      const z=54+j*29;
+      if(j===0 || rnd()<.68) add('hotel',x,z+(j?rnd()*10:0),Math.PI,.76+rnd()*.33);
+      loose('palm',x+7,z-6); loose('lifeguard',x+11,z+8);
+      const sea=-30-j*31;
+      if(Math.abs(x+12)<21 && sea>-60) continue;
+      if(Math.abs(x-22)<26 && Math.abs(sea+68)<19) continue;
+      // Leave open water and cluster larger craft along curved lanes.
+      const offset=6*Math.sin(ix*.6+j)+rnd()*7;
+      if (rnd()<.48 || (j===0 && Math.abs(x)<65)) {
+        add(rnd()<.33?'catamaran':'yacht',x+rnd()*9-4,sea-offset,rnd()*2.8-1.4);
+      }
+      loose('jetski',x+9,sea-6);
+    }
+  }
+  // Pier shops flank an open center aisle leading to the wheel.
+  for(let z=30;z>=-12;z-=6) {
+    for(const x of [-15,-9]) add('kiosk',x,z,Math.PI/2);
+    loose('float',-12,z);
+  }
+  add('wheel',-12,-27,0);
+  add('cruise',22,-68,-.21);
+}

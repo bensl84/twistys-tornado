@@ -50,7 +50,7 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
 <head>
 <meta charset="utf-8">
 <title>Twisty’s Tornado</title>
-<meta name="twisty-build" content="2026-12-27-twisty-v30-rush">
+<meta name="twisty-build" content="2026-12-28-twisty-v31-beach">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-itunes-app" content="app-id=6838067563">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -366,13 +366,13 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
         <span aria-hidden="true">📖</span><span id="run-discoveries">Collection book</span>
       </button>
       <div id="result-stars" aria-label="Levels played and finished before the clock"></div>
-      <div class="result-row"><h2>Tornado</h2><span id="result-tornado-time" class="time">0:00</span><span class="mass-label">Farm-city mass consumed</span><span id="result-tornado-mass" class="mass">0.0%</span></div>
+      <div class="result-row"><h2>Tornado</h2><span id="result-tornado-time" class="time">0:00</span><span class="mass-label">Town mass consumed</span><span id="result-tornado-mass" class="mass">0.0%</span></div>
       <div class="result-row"><h2>Black hole</h2><span id="result-blackhole-time" class="time">0:00</span><span class="mass-label">Game-universe mass consumed</span><span id="result-blackhole-mass" class="mass">0.0%</span></div>
       <div class="result-row"><h2>Total</h2><span id="result-total-time" class="time">0:00</span><span class="mass-label">Combined consumption score</span><span id="result-total-mass" class="mass">0.0%</span></div>
       <a class="ios-download" href="https://apps.apple.com/us/app/twistys-tornado/id6838067563" target="_blank" rel="noopener noreferrer">Get Twisty’s free on iPhone &amp; iPad ↗</a>
       <div id="result-levels"><h2 id="result-levels-title">Level times</h2><table><thead><tr><th>Level</th><th>This run</th><th>Best</th></tr></thead><tbody id="result-levels-body"></tbody></table></div>
       <p id="result-clock-help"></p>
-      <p class="note">Mass is estimated from object size in this game, not real-world measurements. The three space stages count equally; the combined score averages the farm-city and universe percentages. Time excludes overviews, background time and the ending animation.</p>
+      <p class="note">Mass is estimated from object size in this game, not real-world measurements. The three space stages count equally; the combined score averages the town and universe percentages. Time excludes overviews, background time and the ending animation.</p>
     </div>
     <div class="result-actions">
       <p id="next-world"></p>
@@ -794,6 +794,147 @@ const STAGES = {
   universe: { types: UNIVERSE_TYPES, byId: UNIVERSE_TYPE_BY_ID, goal: 'u_everything', thresholds: () => TUNING.UNIVERSE_THRESHOLDS, startPower: () => TUNING.UNIVERSE_START_POWER, startPos: () => [0, 0], generate: seed => generateField(seed * 11 + 5, UNIVERSE_TYPE_BY_ID, TUNING.UNIVERSE_SCATTER, TUNING.UNIVERSE_RADIUS, TUNING.UNIVERSE_START_KIT, TUNING.UNIVERSE_LANDMARKS.concat([['u_everything', TUNING.EVERYTHING_POS[0], TUNING.EVERYTHING_POS[1]]])), next: 'town', form: 'blackhole', env: 'universe', speedMult: () => TUNING.SPACE_SPEED_MULT, growthMult: () => TUNING.SPACE_GROWTH_MULT, last: true },
 };
 
+
+// Beach is a bonus town, separate from the original campaign and Gold requirements.
+const BEACH_INFO = { name: 'Beach City', icon: '🏖️' };
+const BEACH_TYPES = [
+  ['beachball',1,.46,.23], ['pail',1,.55,.24], ['float',1,.78,.39],
+  ['surfboard',2,1.12,.53], ['parasol',2,1.68,.64], ['jetski',3,2.35,1],
+  ['kiosk',3,3.35,1.45], ['palm',3,4.65,1], ['lifeguard',3,5.9,1.8],
+  ['catamaran',4,7.8,3], ['hotel',4,10.4,4], ['yacht',5,13.2,5.8],
+  ['wheel',5,17.5,7.6], ['cruise',6,24,10]
+].map(([id,tier,size,foot],index) => ({
+  id,tier,size,foot,index,blocks:false,
+  colors: [0xff4555,0x1676ec,0xffb313,0x13bba5,0xfc5b9b]
+}));
+const BEACH = {...STAGES.town, types: BEACH_TYPES, goal: 'cruise',
+  byId: Object.fromEntries(BEACH_TYPES.map(t => [t.id,t])),
+  generate: seed => generateWorld(seed,'beach')};
+// The same low-poly parts serve every instance of each seaside pickup.
+// Pure white selects the per-instance paint color. Cream stays constant.
+function beachModels(THREE, push, merge, T) {
+  const paint=0xffffff, white=0xfff8e8, blue=0x073a61, wood=0xb65935, sun=0xffbc19;
+  const box=(w,h,d,c,x,y,z,angle=0) => push(new THREE.BoxGeometry(w,h,d).rotateZ(angle),c,T(x,y,z));
+  const pole=(r,h,c,x,y,z) => push(new THREE.CylinderGeometry(r,r,h,8),c,T(x,y,z));
+  const oval=(w,h,d,c,x,y,z) => push(new THREE.SphereGeometry(1,10,6).scale(w,h,d),c,T(x,y,z));
+  function vessel(size,decks) {
+    const s=size/10;
+    oval(5*s,1.12*s,1.7*s,blue,0,.26*s,0);
+    oval(4.96*s,.85*s,1.68*s,white,0,.77*s,0);
+    box(8*s,.16*s,3*s,paint,0,1.23*s,0);
+    for(let i=0;i<decks;i++) {
+      const width=(7-i*.8)*s;
+      box(width,.66*s,2.65*s,white,0,(1.6+i*.66)*s,0);
+      box(width*.98,.28*s,2.68*s,blue,0,(1.65+i*.66)*s,0);
+      for(let j=-2;j<=2;j++) box(.1*s,.32*s,2.7*s,white,j*.84*s,(1.65+i*.66)*s,0);
+    }
+    if(decks>2) for(const x of [-1.35,0,1.35]) {
+      pole(.48*s,1.42*s,0xf64126,x*s,4.75*s,0);
+      pole(.49*s,.3*s,blue,x*s,5.45*s,0);
+    }
+    return merge();
+  }
+  return {
+    beachball() {
+      for(let i=0;i<6;i++) push(new THREE.SphereGeometry(.235,3,7,i*TAU/6,TAU/6).rotateZ(.8),
+        i%2?white:[paint,sun,0x008bfb][i/2],T(0,.22,0));
+      return merge();
+    },
+    pail() {
+      push(new THREE.CylinderGeometry(.24,.17,.42,9),paint,T(0,.21,0));
+      pole(.25,.06,white,0,.4,0);
+      push(new THREE.TorusGeometry(.225,.024,4,10,Math.PI),sun,T(0,.37,0));
+      return merge();
+    },
+    float() {
+      for(let i=0;i<8;i++) push(new THREE.TorusGeometry(.29,.105,6,3,TAU/8)
+        .rotateZ(i*TAU/8).rotateX(Math.PI/2),i%2?white:paint,T(0,.095,0));
+      return merge();
+    },
+    surfboard() {
+      oval(.245,.08,.62,paint,0,.09,0);
+      oval(.05,.085,.57,white,0,.095,0);
+      return merge();
+    },
+    parasol() {
+      pole(.034,1.75,wood,0,.88,0);
+      for(let i=0;i<10;i++) push(new THREE.CylinderGeometry(.04,1,.49,2,1,false,i*TAU/10,TAU/10),
+        i%2?paint:white,T(0,1.47,0));
+      pole(.065,.1,sun,0,1.76,0);
+      return merge();
+    },
+    jetski() {
+      oval(1.26,.31,.48,blue,0,.17,0);
+      oval(1.24,.28,.46,paint,0,.36,0);
+      oval(.54,.17,.34,blue,-.32,.62,0);
+      box(.39,.62,.65,white,.48,.65,0,.45);
+      box(.14,.12,.89,blue,.29,.99,0);
+      return merge();
+    },
+    kiosk() {
+      box(2.6,2.3,1.95,paint,0,1.16,0);
+      box(2.24,1,2,blue,0,1.52,0);
+      box(2.55,.14,2.42,white,0,1,0);
+      for(let i=-3;i<=3;i++) box(.44,.38,2.65,i%2?white:paint,i*.44,2.43,0);
+      return merge();
+    },
+    palm() {
+      push(new THREE.CylinderGeometry(.13,.26,4,7).rotateZ(.13),wood,T(.24,2,0));
+      for(let i=0;i<8;i++) {
+        const a=i*TAU/8;
+        push(new THREE.SphereGeometry(1,7,4).scale(1.33,.15,.44).rotateZ(i%2?-.48:.19)
+          .translate(1,0,0).rotateY(a),i%2?0x078857:0x75c52d,T(0,3.93,0));
+      }
+      return merge();
+    },
+    lifeguard() {
+      for(const x of [-1,1]) for(const z of [-1,1]) box(.16,3,.16,wood,x,1.5,z);
+      box(3.9,.22,3.85,white,0,2.5,0);
+      box(3,1.38,3,0xe93932,0,3.26,0);
+      box(3,1,3,blue,0,4.4,0);
+      box(3.8,.35,3.8,white,0,5,0);
+      box(.92,.27,3.1,white,0,3.3,0); box(.27,.92,3.1,white,0,3.3,0);
+      return merge();
+    },
+    catamaran() {
+      for(const z of [-1.14,1.14]) oval(3.88,.58,.51,paint,0,.21,z);
+      box(5,.25,2.5,white,0,.62,0); pole(.1,6.9,blue,0,3.8,0);
+      for(let i=0;i<2;i++) {
+        const shape=new THREE.Shape();
+        shape.moveTo(.2,1); shape.lineTo(3.18,1); shape.lineTo(.2,i?6.94:5.5);
+        push(new THREE.ExtrudeGeometry(shape,{depth:.08,bevelEnabled:false}).rotateY(i?0:Math.PI),
+          i?white:paint,T(0,0,0));
+      }
+      return merge();
+    },
+    hotel() {
+      box(8,10,6,paint,0,5,0);
+      for(let i=0;i<4;i++) {
+        box(7,1.1,6.1,blue,0,2+i*2.2,0);
+        box(8.35,.26,7,white,0,1.4+i*2.2,0);
+      }
+      for(const x of [-2,0,2]) box(.24,9.8,6.2,white,x,5,0);
+      box(8.5,.45,6.8,white,0,10,0);
+      return merge();
+    },
+    yacht:()=>vessel(13,2), cruise:()=>vessel(24,4),
+    wheel() {
+      for(const side of [-1,1]) {
+        box(.56,11,.72,0xec334a,side*2.45,5,.5,side*.46);
+        push(new THREE.TorusGeometry(7.6,.24,6,48),side===1?sun:0xf53562,T(0,9,side*.9));
+      }
+      for(let i=0;i<12;i++) {
+        const a=i*TAU/12, x=7.6*Math.cos(a), y=9+7.6*Math.sin(a);
+        box(7.7,.22,.28,white,x/2,(9+y)/2,0,a);
+        box(1.72,1.23,2.2,BEACH_TYPES[0].colors[i%5],x,y-.5,0);
+        box(1.46,.58,2.23,blue,x,y-.32,0);
+        box(1.96,.25,2.45,white,x,y+.2,0);
+      }
+      oval(1.53,1.53,1.45,sun,0,9,0);
+      return merge();
+    }
+  };
+}
 // =====================================================================================================
 // GEOMETRY BUILDERS (procedural, rounded, vertex-colored). Origin at ground center, +y up, faces -z = "front".
 // Built lazily after THREE is available.
@@ -909,6 +1050,7 @@ function makeGeometryBuilders(THREE) {
     }
   }
   const builders = {
+    ...beachModels(THREE, push, merge, T),
     leaf() {
       const g = new THREE.BufferGeometry();
       const v = [ -0.13, 0, 0,  0, 0, -0.24,  0.13, 0, 0,   -0.13, 0, 0,  0.13, 0, 0,  0, 0, 0.2,   -0.13, 0, 0,  0.13, 0, 0,  0, 0, -0.24,   -0.13, 0, 0,  0, 0, 0.2,  0.13, 0, 0 ];
@@ -1109,9 +1251,9 @@ function generateWorld(seed, theme) {
   const R = TUNING.WORLD_RADIUS;
   const [sx, sz] = TUNING.START_POS;
   function add(typeId, x, z, ry, sizeMul) {
-    const t = TYPE_BY_ID[typeId];
+    const t = (theme==='beach'?BEACH.byId:TYPE_BY_ID)[typeId];
     if (x * x + z * z > R * R) return null;
-    const jit = t.id === 'tower' ? 1 : 1 + (rnd() * 2 - 1) * TUNING.SIZE_JITTER; // the goal is exactly its listed size
+    const jit = t.id === 'tower' || t.id === 'cruise' ? 1 : 1 + (rnd() * 2 - 1) * TUNING.SIZE_JITTER; // the goal is exactly its listed size
     const o = {
       id: objs.length, type: t, x, z, ry: ry || 0,
       scale: jit * (sizeMul || 1), size: t.size * jit * (sizeMul || 1), foot: t.foot * jit * (sizeMul || 1),
@@ -1123,6 +1265,7 @@ function generateWorld(seed, theme) {
     objs.push(o);
     return o;
   }
+  if (theme==='beach') { populateBeach(add,rnd); return objs; }
   const scatter = (typeId, cx, cz, radius, n) => { for (let i = 0; i < n; i++) { const a = rnd() * TAU, r = Math.sqrt(rnd()) * radius; add(typeId, cx + Math.cos(a) * r, cz + Math.sin(a) * r, rnd() * TAU); } };
   const RS = TUNING.ROAD_SPACING;
   const roadsX = [], roadsZ = [];
@@ -1257,6 +1400,67 @@ function generateWorld(seed, theme) {
   return objs.filter(o => o.state !== 2).map((o, i) => (o.id = i, o));
 }
 
+
+// Keep the mean water line in sync with the coast shader. The moving foam
+// straddles this edge, and a dead band keeps a stationary funnel from flipping.
+function shoreline(x) { return 20 + 2.4*Math.sin((x-22)*.082) + .55*Math.sin((x-22)*.245); }
+function populateBeach(add, rnd) {
+  const pick = ids => ids[Math.floor(rnd()*ids.length)];
+  const loose = (id,x,z) => add(id,x,z,rnd()*TAU);
+  const small = ['beachball','pail','float','surfboard'];
+  // A strand of starter pickups crosses the water right in front of the player.
+  for (let i=0; i<17; i++) {
+    const z = 23-i*.98;
+    loose(i<9 ? 'beachball' : 'float',22+.34*Math.sin(i*1.6),z);
+    if(i%2===0) for (const side of [-1,1]) {
+      loose(pick(i<6 ? small.slice(0,2) : small),22+side*(1.1+rnd()),z+.38);
+    }
+  }
+  for (const x of [18.7,25.5]) {
+    loose('parasol',x,23.1); loose('surfboard',x,20.6); loose('jetski',x,15);
+  }
+  // Broad strands of ascending sizes instead of inland streets.
+  for (let i=-42; i<=42; i++) {
+    const x=22+i*9, z=shoreline(x);
+    if (Math.abs(x+12)<7) continue;
+    for (let j=0;j<12;j++) {
+      const u=x+rnd()*8-4, v=z+rnd()*22-11;
+      if(Math.abs(u-22)>4) loose(pick(small),u,v);
+    }
+    if (i) {
+      loose('parasol',x,z+2); loose('parasol',x+3,z+6);
+      loose('jetski',x-2,z-6); loose('jetski',x+2,z-10);
+    }
+    loose('palm',x+2,33);
+    if(i) add(i%3 ? 'kiosk' : 'lifeguard',x-2,30,Math.PI);
+    add('kiosk',x,42,Math.PI);
+    if(i%2 && Math.abs(x+12)>10) add('catamaran',x+rnd()*5,z-18-rnd()*6,rnd()*2-1);
+  }
+  for(let ix=-17; ix<=17; ix++) {
+    const x=ix*22;
+    for(let j=0;j<7;j++) {
+      const z=54+j*29;
+      if(j===0 || rnd()<.68) add('hotel',x,z+(j?rnd()*10:0),Math.PI,.76+rnd()*.33);
+      loose('palm',x+7,z-6); loose('lifeguard',x+11,z+8);
+      const sea=-30-j*31;
+      if(Math.abs(x+12)<21 && sea>-60) continue;
+      if(Math.abs(x-22)<26 && Math.abs(sea+68)<19) continue;
+      // Leave open water and cluster larger craft along curved lanes.
+      const offset=6*Math.sin(ix*.6+j)+rnd()*7;
+      if (rnd()<.48 || (j===0 && Math.abs(x)<65)) {
+        add(rnd()<.33?'catamaran':'yacht',x+rnd()*9-4,sea-offset,rnd()*2.8-1.4);
+      }
+      loose('jetski',x+9,sea-6);
+    }
+  }
+  // Pier shops flank an open center aisle leading to the wheel.
+  for(let z=30;z>=-12;z-=6) {
+    for(const x of [-15,-9]) add('kiosk',x,z,Math.PI/2);
+    loose('float',-12,z);
+  }
+  add('wheel',-12,-27,0);
+  add('cruise',22,-68,-.21);
+}
 // =====================================================================================================
 // SPACE STAGE GENERATION. Jittered-grid pickups and deterministic, animated planet orbits.
 // =====================================================================================================
@@ -1295,8 +1499,8 @@ function generateSpace(seed) {
 }
 
 // Which discovery world a trip lands in: none on the first visit, then one theme per trip, then all of them mixed.
-function themeForLoop(loop) { const order = TUNING.THEME_ORDER; return loop <= 0 ? null : loop <= order.length ? order[loop - 1] : 'all'; }
-function themeInfo(theme) { return theme === 'all' ? TUNING.THEME_MIX : TUNING.THEMES[theme] || null; }
+function themeForLoop(loop) { const order = TUNING.THEME_ORDER; return loop === order.length+2 ? 'beach' : loop <= 0 ? null : loop <= order.length ? order[loop - 1] : 'all'; }
+function themeInfo(theme) { return theme === 'beach' ? BEACH_INFO : theme === 'all' ? TUNING.THEME_MIX : TUNING.THEMES[theme] || null; }
 function themeScatter(theme) {
   if (!theme) return [];
   const list = theme === 'all' ? TUNING.THEME_ORDER : TUNING.THEMES[theme] ? [theme] : [];
@@ -1350,13 +1554,14 @@ function formatDuration(seconds) {
 function formatPercent(value) { const p=clamp(value,0,100);return p>0&&p<.1?'<0.1%':`${(Math.floor(p*10+1e-9)/10).toFixed(1)}%`; }
 function createGame(seed, stageId, colorId, timerMode, theme) {
   stageId = stageId || 'town';
-  const ST = STAGES[stageId];
+  const ST = stageId==='town' && theme==='beach' ? BEACH : STAGES[stageId];
   const sp = ST.startPos();
   const G = {
     seed, tick: 0, time: 0,       // time = simulated seconds (advances by DT * timeScale per tick; hitstop freezes it)
     stage: stageId, stageDef: ST, colorId: colorId || 'blue',
-    theme: stageId === 'town' && (theme === 'all' || TUNING.THEMES[theme]) ? theme : null,
+    theme: stageId === 'town' && (theme === 'beach' || theme === 'all' || TUNING.THEMES[theme]) ? theme : null,
     objs: ST.generate(seed, stageId === 'town' ? theme : null),
+    wet:false, water:0, soak:0, flood:0, sweeps:0, waveRadius:0,
     power: ST.startPower(), tier: 1,
     pos: { x: sp[0], z: sp[1] }, vel: { x: 0, z: 0 }, acc: { x: 0, z: 0 }, heading: 0, speed: 0,
     finger: { down: false, x: 0, z: 0 },       // ground-plane target
@@ -1473,7 +1678,9 @@ function stepGame(G, clockSeconds = DT) {
   // ---- movement: chase the finger with momentum + turn rate (heading/speed model) ----
   const ss = G.speedScale();
   let anchored = false; for (let i = 0; i < G.absorbing.length; i++) if (G.absorbing[i].size >= G.power * T.ANCHOR_FRAC) { anchored = true; break; }
-  const maxSpeed = T.MAX_SPEED * ss * (anchored ? T.ANCHOR_SPEED : 1), accel = T.ACCEL * ss, decel = T.DECEL * ss;
+  // Small floating pickups shouldn't pin the player in the surf.
+  const drag=G.theme==='beach' && G.power<2.4 ? .76 : T.ANCHOR_SPEED;
+  const maxSpeed = T.MAX_SPEED * ss * (anchored ? drag : 1), accel = T.ACCEL * ss, decel = T.DECEL * ss;
   const pvx = G.vel.x, pvz = G.vel.z;
   if (G.finger.down) {
     const dx = G.finger.x - G.pos.x, dz = G.finger.z - G.pos.z;
@@ -1507,10 +1714,11 @@ function stepGame(G, clockSeconds = DT) {
   G.pos.x += G.vel.x * dt; G.pos.z += G.vel.z * dt;
   if (G.swallowT > 0 || G.swallowed) pinSwallow(G); // being pulled in (and staying in) overrides steering
 
+  if (G.theme==='beach') stepShore(G,dt);
   // ---- object interaction ----
   const fr = G.funnelR();
   const pullR = fr * T.PULL_RADIUS, rattleR = fr * T.RATTLE_RADIUS, blockR = fr * T.BLOCK_RADIUS;
-  const search = Math.max(pullR, rattleR, blockR) + 10;
+  const search = Math.max(pullR, rattleR, blockR, G.waveRadius) + 10;
   G.nearby(G.pos.x, G.pos.z, search, _near);
   let blocked = false;
   if (G.squeeze > 0) G.squeeze -= dt;
@@ -1521,6 +1729,11 @@ function stepGame(G, clockSeconds = DT) {
     const d = Math.hypot(dx, dz);
     if (o.size <= G.power) {
       if (d < pullR + o.foot) beginAbsorb(G, o, d);
+      else if (G.sweeps && d < G.waveRadius + o.foot && o.z >= shoreline(o.x) && o!==G.goalRef) {
+        G.sweeps--;
+        o.assisted=true;
+        beginAbsorb(G,o,d);
+      }
     } else {
       if (o.type.blocks && d < blockR + o.foot && G.squeeze <= 0) {
         // slide around solid too-big objects (no damage, no fail state)
@@ -1594,6 +1807,7 @@ function beginAbsorb(G, o, d) {
   o.state = 1; o.absorbT = 0;
   const frac = clamp(o.size / G.power, 0, 1);
   o.absorbDur = lerp(TUNING.SPIRAL_S, TUNING.SPIRAL_S_BIG, frac);
+  if(o.type.id==='wheel') o.absorbDur=1.65;
   o.spiralA = Math.atan2(o.z - G.pos.z, o.x - G.pos.x); o.spiralR = d; o.startX = o.x; o.startZ = o.z;
   G.absorbing.push(o);
   G.emit('pull', { size: o.size, tier: o.type.tier, id: o.id, frac });
@@ -1678,6 +1892,26 @@ function updateCamera(G, dt) {
   G.camPos.x = G.focus.x; G.camPos.y = Math.sin(G.camPitch) * G.camDist; G.camPos.z = G.focus.z + Math.cos(G.camPitch) * G.camDist;
 }
 
+
+function stepShore(G,dt) {
+  const depth=shoreline(G.pos.x)-G.pos.z;
+  G.flood=Math.max(0,G.flood-dt);
+  if(depth>.28 && !G.wet) {
+    G.wet=true;
+    G.flood=0;
+  } else if(depth<-.28 && G.wet) {
+    G.wet=false;
+    if(G.soak>=.18) {
+      G.flood=1.6;
+      G.sweeps=8;
+    }
+    G.soak=0;
+  }
+  if(G.wet) G.soak=Math.min(1,G.soak+dt);
+  G.water=clamp(G.water+(G.wet?4:-2.6)*dt,0,1);
+  const age=1-G.flood/1.6;
+  G.waveRadius=G.flood ? Math.min(38,2.7+G.funnelR()*3.7)*Math.sin(Math.PI*age**.75) : 0;
+}
 // =====================================================================================================
 // INPUT — one finger. Screen point -> ray -> ground plane (y = 0) -> finger target. Shared by touch and bot.
 // =====================================================================================================
@@ -2124,6 +2358,124 @@ function createTides(THREE, scene, reduced) {
   }
   return {pull,reset,update,active:o=>effects.get(o.type.id)?.visible};
 }
+// One lit surface for the entire cove. The moving front and the flood disc
+// share world coordinates with the collision simulation, even at F5 scale.
+function createCoast(THREE,scene) {
+  const group=new THREE.Group();
+  scene.add(group);
+  const sea=new THREE.MeshStandardMaterial({roughness:.85});
+  const flow={value:0}, eye={value:new THREE.Vector4()};
+  sea.onBeforeCompile=sh=>{
+    sh.uniforms.flow=flow;
+    sh.uniforms.eye=eye;
+    sh.vertexShader='varying vec2 beachXZ;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n beachXZ=(modelMatrix*vec4(position,1.)).xz;');
+    sh.fragmentShader='varying vec2 beachXZ; uniform float flow; uniform vec4 eye;\n'+sh.fragmentShader.replace('#include <color_fragment>',`
+      vec2 p=beachXZ;
+      float x=p.x-22.;
+      float depth=20.+2.4*sin(x*.082)+.55*sin(x*.245)-p.y;
+      float crest=depth+.25*sin(flow*2.+x*.7)+.11*sin(x*2.35+flow*2.);
+      float sparkle=sin(x*3.+sin(p.y*4.-flow*2.))+sin(p.y*9.+x*.8+flow*2.);
+      float wash=sin(p.y*2.4-.7*flow+sin(x*.9+flow*.45));
+      vec3 water=mix(vec3(.03,.74,.66),vec3(.008,.24,.60),smoothstep(0.,43.,depth));
+      float detail=1.-smoothstep(.035,.38,length(fwidth(p)));
+      water+=.21*detail*smoothstep(1.71,2.,sparkle)+.037*wash*(.15+.85*detail);
+      float sandGrain=fract(sin(dot(floor(p*28.),vec2(31.2,12.8)))*3511.);
+      vec3 sand=mix(vec3(.93,.65,.30),vec3(.65,.36,.13),smoothstep(-2.,0.,depth))+.042*sandGrain;
+      vec3 tint=mix(sand,water,smoothstep(-.23,.23,crest));
+      float foam=1.-smoothstep(.04,.39,abs(crest));
+      foam+=.42*(1.-smoothstep(.01,.13,abs(crest-1.2-.13*wash)));
+      tint=mix(tint,vec3(.93,1.,.96),clamp(foam+.03*sparkle*detail,0.,1.));
+      bool pier=abs(p.x+12.)<5.5&&p.y<40.&&p.y>-37.;
+      bool deck=abs(p.x+12.)<10.&&abs(p.y+27.)<9.;
+      if(abs(p.y-40.)<4. || pier || deck){
+        vec2 q=pier||deck?p:p.yx;
+        float seam=step(.055,fract(q.y*1.5));
+        tint=mix(vec3(.18,.061,.024),vec3(.54,.236,.085)+.06*sin(floor(q.y*1.5)*14.),seam);
+        if(abs(abs(p.y-40.)-3.6)<.12 || (pier&&!deck&&abs(p.x+12.)>5.1)) tint=vec3(.95,.68,.39);
+      }
+      vec2 v=p-eye.xy;
+      float r=length(v);
+      if(eye.z>.01){
+        float u=r/eye.z;
+        float swirl=sin(atan(v.y,v.x)*3.+u*12.+flow*5.);
+        float rim=1.-smoothstep(.01,.08,abs(u-1.+.035*swirl));
+        tint=mix(tint,vec3(.05,.66,.93)+.14*swirl,eye.w*(1.-smoothstep(.92,1.,u)));
+        tint+=vec3(.67,.96,1.)*rim;
+      }
+      diffuseColor.rgb=tint;`);
+  };
+  const surface=new THREE.Mesh(new THREE.PlaneGeometry(3500,3500),sea);
+  surface.rotation.x=-Math.PI/2; surface.receiveShadow=true; group.add(surface);
+  const dummy=new THREE.Object3D(), color=new THREE.Color();
+  function batch(geo,n) {
+    const mesh=new THREE.InstancedMesh(geo,new THREE.MeshStandardMaterial(),n);
+    mesh.frustumCulled=false;
+    group.add(mesh);
+    return mesh;
+  }
+  function put(mesh,i,c,x,y,z,w,h,d,rz=0,ry=0) {
+    dummy.position.set(x,y,z);
+    dummy.rotation.set(0,ry,rz);
+    dummy.scale.set(w,h,d);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(i,dummy.matrix);
+    mesh.setColorAt(i,color.setHex(c));
+  }
+  function finish(mesh,n) {
+    mesh.count=n;
+    mesh.instanceMatrix.needsUpdate=true;
+    if(n) mesh.instanceColor.needsUpdate=true;
+  }
+  const rails=batch(new THREE.BoxGeometry(),64);
+  let n=0;
+  for(const x of [-17.27,-6.73]) {
+    for(let z=-17;z<35;z+=4) {
+      put(rails,n++,0x824220,x,.56,z,.39,1.12,.39);
+      put(rails,n++,0xffeda5,x,1.18,z,.49,.24,.49);
+    }
+    put(rails,n++,0xf9c98d,x,.78,7,.19,.21,48);
+  }
+  finish(rails,n);
+  const splash=batch(new THREE.OctahedronGeometry(1),56);
+  const parts=batch(new THREE.BoxGeometry(),48);
+  function update(G,reduced,fold) {
+    const time=reduced?0:G.time;
+    flow.value=time;
+    const fr=G.funnelR(), spray=G.water*(1-fold);
+    eye.value.set(G.pos.x,G.pos.z,Math.max(G.waveRadius,fr*3*spray),G.flood ? .79 : .39);
+    let n=0;
+    if(spray>.01&&!reduced) for(let i=0;i<56;i++) {
+      const h=(time*1.29+i*.618)%1, a=i*2.4-time*4.5+h*2;
+      const r=fr*(.85+h*2.18), s=fr*spray*(.055+.13*(1-h));
+      put(splash,n++,i%3?0xe4ffff:0x4ce3ff,G.pos.x+r*Math.cos(a),
+        fr*(.08+Math.sin(h*Math.PI)*(1+i%6*.35)),G.pos.z+r*Math.sin(a),s,2*s,s,h*4,a);
+    }
+    finish(splash,n);
+    n=0;
+    const wheel=G.absorbing.find(o=>o.type.id==='wheel');
+    if(wheel&&!reduced) {
+      // Rattle, peel gondolas and rim segments loose in sequence, then reel
+      // the spokes in around the eye. Each cabin follows its own falling arc.
+      const t=wheel.absorbT;
+      for(let i=0;i<12;i++) {
+        const a=i*TAU/12+t*1.4, k=clamp((t-i*.018)/.8,0,1), pull=k*k;
+        const r=7.6*wheel.scale*(1+.52*Math.sin(k*Math.PI));
+        const x=lerp(wheel.x+r*Math.cos(a),G.pos.x,pull)+Math.sin(k*TAU)*k*fr;
+        const z=lerp(wheel.z,G.pos.z,pull)+Math.sin(k*Math.PI)*Math.cos(a)*fr;
+        const y=lerp(9*wheel.scale+r*Math.sin(a),fr*2,pull)+10*k*(1-k);
+        const s=wheel.scale*(1-pull), tilt=k*k*8;
+        put(parts,n++,BEACH_TYPES[0].colors[i%5],x,y,z,s*1.84,s*1.44,s*2.3,tilt,tilt*.4);
+        put(parts,n++,0xffebaf,x,y+s*.75,z,s*2,s*.24,s*2.5,tilt,tilt*.4);
+        put(parts,n++,0xff4864,x,y,z-s,s*.28,s*4,s*.36,a+tilt,tilt);
+        put(parts,n++,0xffb422,lerp(x,G.pos.x,pull*.3)-3.8*s*Math.cos(a),
+          y-3.8*s*Math.sin(a),z,7.6*s,.23*s,.32*s,a-tilt,tilt);
+      }
+    }
+    finish(parts,n);
+  }
+  return {group,update};
+}
 // =====================================================================================================
 // RENDERER (three.js). Everything visual. Reads game state; never writes logic state.
 // =====================================================================================================
@@ -2480,11 +2832,11 @@ function createRenderer(THREE, canvas, opts) {
     const g = new THREE.LatheGeometry(pts, GRAPHICS.funnelSegments);
     return g;
   })();
-  const funnelUniforms = { uSkin: { value: 0 }, uTime: { value: 0 }, uLean: { value: new THREE.Vector2(0, 0) }, uSquash: { value: 1 }, uScale: { value: new THREE.Vector2(1, 1) }, uColor: { value: new THREE.Color(0xa99c8a) }, uCore: { value: new THREE.Color(0x6a5f55) }, uAlpha: { value: 0.66 }, uSky: { value: new THREE.Color(0xb8cbdc) }, uFog: { value: new THREE.Vector2(70, 400) }, uSeed: { value: 0 } };
+  const funnelUniforms = { uWater: {value:0}, uSkin: { value: 0 }, uTime: { value: 0 }, uLean: { value: new THREE.Vector2(0, 0) }, uSquash: { value: 1 }, uScale: { value: new THREE.Vector2(1, 1) }, uColor: { value: new THREE.Color(0xa99c8a) }, uCore: { value: new THREE.Color(0x6a5f55) }, uAlpha: { value: 0.66 }, uSky: { value: new THREE.Color(0xb8cbdc) }, uFog: { value: new THREE.Vector2(70, 400) }, uSeed: { value: 0 } };
   const funnelMat = new THREE.ShaderMaterial({
     uniforms: funnelUniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: `
-      uniform float uTime; uniform vec2 uLean; uniform float uSquash; uniform vec2 uScale;
+      uniform float uWater; uniform float uTime; uniform vec2 uLean; uniform float uSquash; uniform vec2 uScale;
       varying float vY; varying vec2 vRing; varying float vFacing; varying float vFogDepth;
       void main(){
         vec3 p = position; // unit funnel: radius ~ [0.35,1.9], y in [0,1]
@@ -2492,7 +2844,10 @@ function createRenderer(THREE, canvas, opts) {
         float twist = uTime * 1.6 - p.y * 4.0;
         float wob = 0.06 * sin(vA * 3.0 + twist) + 0.04 * sin(vA * 5.0 - twist * 1.7 + p.y * 9.0);
         p.xz *= (1.0 + wob) * uScale.x / max(uSquash, 0.2);
-        p.y *= uScale.y * uSquash;
+        float neck=sin(p.y*3.14159);
+        p.xz*=1.+uWater*(.5*exp(-17.*p.y)-.63*neck);
+        p.x+=uWater*uScale.x*neck*.61*sin(p.y*6.+uTime*.6);
+        p.y *= uScale.y * uSquash * (1.+.23*uWater);
         // top lags behind the base (lean), quadratic with height
         p.xz += uLean * (p.y / max(uScale.y, 0.001)) * (p.y / max(uScale.y, 0.001));
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
@@ -2501,7 +2856,7 @@ function createRenderer(THREE, canvas, opts) {
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `
-      uniform float uSkin; uniform float uTime; uniform vec3 uColor; uniform vec3 uCore; uniform float uAlpha; uniform vec3 uSky; uniform vec2 uFog;
+      uniform float uWater; uniform float uSkin; uniform float uTime; uniform vec3 uColor; uniform vec3 uCore; uniform float uAlpha; uniform vec3 uSky; uniform vec2 uFog;
       varying float vY; varying vec2 vRing; varying float vFacing; varying float vFogDepth;
       void main(){
         float vA = atan(vRing.y,vRing.x); // interpolate direction, not the angle across its wrap seam
@@ -2547,10 +2902,12 @@ function createRenderer(THREE, canvas, opts) {
             col = mix(col,vec3(.06,.01,.23),.55)+vec3(.55,.14,.91)*dust+vec3(2.)*stars;
           }
         }
+        float mist=smoothstep(.55,1.,sin(spin*2.+vY*44.));
+        col=mix(col,mix(vec3(.002,.08,.51),vec3(.48,.99,1.),.24+mist*.6+vY*.15),uWater*.92);
         float f = clamp((vFogDepth - uFog.x) / (uFog.y - uFog.x), 0.0, 1.0);
         col = mix(col, uSky, f);
         float silhouette = smoothstep(0.0,0.28,vFacing);
-        gl_FragColor = vec4(col, uAlpha * dens * edge * base * silhouette);
+        gl_FragColor = vec4(col, uAlpha * mix(dens,1.,uWater*.80) * edge * base * silhouette);
         #include <colorspace_fragment>
       }`,
   });
@@ -2863,7 +3220,13 @@ function createRenderer(THREE, canvas, opts) {
   const ENVS = { town: { sky: 0xb8cbdc }, solar: { sky: 0x05060f }, galaxy: { sky: 0x08051a }, universe: { sky: 0x020208 } };
   // Discovery worlds: snow and candy towns get their own ground; every other town keeps the grass texture.
   const groundTint = { snow: 0xf1f6fb, candy: 0xf7cfe2 };
+  let coast;
   function setTheme(theme) {
+    if(theme==='beach') {
+      coast ??= createCoast(THREE,scene);
+      townGroup.visible=false;
+    }
+    if(coast) coast.group.visible=theme==='beach';
     const g = themeGround(theme), m = ground.material;
     const wantMap = g ? null : gtex, wantColor = g ? groundTint[g] : 0xf2fff6;
     if (m.map !== wantMap) { m.map = wantMap; m.needsUpdate = true; }
@@ -3023,7 +3386,7 @@ function createRenderer(THREE, canvas, opts) {
     prevLeanX += (leanTx - prevLeanX) * lk; prevLeanZ += (leanTz - prevLeanZ) * lk;
     const accMag = Math.hypot(G.acc.x, G.acc.z) / (T.ACCEL * G.speedScale());
     const squash = 1 - 0.18 * clamp(accMag, 0, 1) + 0.06 * Math.sin(G.tick * 0.35);
-    for (const u of [funnelUniforms, coreMat.uniforms]) { u.uTime.value = G.tick * DT * T.SPIN; u.uLean.value.set(prevLeanX, prevLeanZ); u.uSquash.value = squash; u.uScale.value.set(stormRadius, fh); }
+    for (const u of [funnelUniforms, coreMat.uniforms]) { u.uWater.value=G.water; u.uTime.value = G.tick * DT * T.SPIN; u.uLean.value.set(prevLeanX, prevLeanZ); u.uSquash.value = squash; u.uScale.value.set(stormRadius, fh); }
     coreMat.uniforms.uScale.value.set(stormRadius * 0.55, fh * 0.9);
     funnel.position.set(G.pos.x, 0, G.pos.z); core.position.set(G.pos.x, 0, G.pos.z);
     const isBH = form === 'blackhole';
@@ -3041,6 +3404,7 @@ function createRenderer(THREE, canvas, opts) {
       scene.fog.near *= (1 - night) ** 6;
       scene.fog.far = lerp(fr * depth, scene.fog.far, (1 - night) ** 6);
     }
+    if (coast?.group.visible) coast.update(G,reducedMotion?.matches,fold);
     const liveCore = isBH || fold > 0;
     funnel.visible = core.visible = fold < 1;
     bhGroup.visible = liveCore;
@@ -3080,6 +3444,7 @@ function createRenderer(THREE, canvas, opts) {
       const target = isBH ? bhCenter : funnel.position;
       camera.position.lerp(target, k * 0.985); camera.fov = T.FOV + 40 * k; camera.updateProjectionMatrix(); camera.lookAt(target);
     }
+    skirt.material.opacity=1-G.water;
     skirt.position.set(G.pos.x, 0.06, G.pos.z); skirt.scale.setScalar(fr * (7 + 5 * storm)); skirt.rotation.z = G.tick * 0.05 * T.SPIN;
     blob.position.set(G.pos.x, 0.05, G.pos.z); blob.scale.setScalar(fr * 1.6);
     // debris ring (tornado: climbs the funnel; black hole: flat streaks circling the disk, fastest at the inner edge)
@@ -3104,7 +3469,7 @@ function createRenderer(THREE, canvas, opts) {
         lx *= 1 - fold; lz *= 1 - fold;
       }
       dummy.position.set(G.pos.x + Math.cos(a) * rr + lx, y, G.pos.z + Math.sin(a) * rr + lz);
-      const cs = chipScale * d.s * (1 + .65 * storm) * (0.5 + Math.pow(fr, 0.8) * 0.8);
+      const cs = chipScale * (1-G.water*.98) * d.s * (1 + .65 * storm) * (0.5 + Math.pow(fr, 0.8) * 0.8);
       if (isBH) { dummy.rotation.set(rt * 3 + d.spin, a, d.spin); dummy.scale.setScalar(cs); }
       else {
         // around the tornado each chip is a thin horizontal streak lying along its orbit: spinning lines, not balls
@@ -3119,6 +3484,7 @@ function createRenderer(THREE, canvas, opts) {
     for (const o of G.absorbing) {
       if (G.stage === 'solar' && tides?.active(o)) { hideInstance(o); continue; }
       // The detached halves and wall panels replace the solid house during pickup.
+      if (o.type.id==='wheel' && !reducedMotion?.matches) { hideInstance(o); continue; }
       if (G.stage === 'town' && fragments.replacesBuilding(o)) { hideInstance(o); continue; }
       const t = o.absorbT, ant = T.SPIRAL_ANTICIPATION;
       let x, y, z, s, rx, rz;
@@ -3186,11 +3552,11 @@ function createRenderer(THREE, canvas, opts) {
     const fr = G.funnelR();
     if (e.kind === 'absorb') {
       const o = G.objs[e.id]; hideInstance(o);
-      const n = Math.round(6 + 26 * e.frac);
+      const n = G.theme === 'beach' ? 5 : Math.round(6 + 26 * e.frac);
       emitParticles(n, G.pos.x, 0.2 + fr * 0.5, G.pos.z, 2 + e.frac * 6 * fr, 3 + 6 * fr * e.frac, 0.08 + 0.12 * e.size, o.type.colors, true, 0.8 + e.frac);
       // Playtest 1: 'go inside houses' -- buildings burst into their furniture, which spirals up the funnel
       if (FURNISHED[o.type.id]) emitParticles(FURNISHED[o.type.id], G.pos.x, 0.5, G.pos.z, 3 + fr, 4 + fr * 0.8, 0.045 * e.size + 0.25, FURNITURE, true, 1.4 + e.frac);
-      if (e.firstOfTier) emitParticles(90, G.pos.x, 0.5, G.pos.z, 4 + fr * 3, 4 + fr * 2, 0.1 + e.size * 0.08, [0xffd447, 0xffffff, 0xff7a3a, 0x7ad0ff], false, 1.4);
+      if (e.firstOfTier) emitParticles(G.theme==='beach'?18:90, G.pos.x, 0.5, G.pos.z, 4 + fr * 3, 4 + fr * 2, 0.1 + e.size * 0.08, [0xffd447, 0xffffff, 0xff7a3a, 0x7ad0ff], false, 1.4);
     } else if (e.kind === 'dust') {
       const o = G.objs[e.id]; hideInstance(o);
       emitParticles(4, G.pos.x, 0.2 + fr * 0.3, G.pos.z, 1 + fr, 2 + fr, 0.06 + 0.1 * e.size, o.type.colors, true, 0.6);
@@ -3199,12 +3565,12 @@ function createRenderer(THREE, canvas, opts) {
     } else if (e.kind === 'rattle') {
       const o = G.objs[e.id]; o.rattleTick = G.tick * DT; o.rattleAmp = 1; if (!rattling.includes(o)) rattling.push(o);
       emitParticles(5, o.x, o.size * 0.5, o.z, 1.5 + o.size * 0.3, 1.5 + o.size * 0.25, 0.05 + 0.04 * o.size, [0x8a7a62, 0xb0a48c], false, 0.7);
-    } else if (e.kind === 'puff') {
+    } else if (e.kind === 'puff' && !G.wet) {
       emitParticles(5, G.pos.x, 0.1, G.pos.z, 1.5 + fr * 2, 1.2 + fr * 0.8, 0.12 + fr * 0.15, [0x9a8a6a, 0xb5a789, 0x7d7059], false, 0.7 + fr * 0.1);
     } else if (e.kind === 'squeeze') {
       emitParticles(30, G.pos.x, 0.3, G.pos.z, 3 + fr * 2, 2 + fr, 0.1 + fr * 0.1, [0x8a7a62, 0xb0a48c], false, 0.8);
     } else if (e.kind === 'tierup') {
-      emitParticles(140, G.pos.x, 0.3, G.pos.z, 6 + fr * 4, 3 + fr * 2, 0.12 + fr * 0.12, [0xffd447, 0xffffff, 0xff7a3a, 0x7ad0ff, 0x9dff7a], false, 1.6);
+      emitParticles(G.theme==='beach'?38:140, G.pos.x, 0.3, G.pos.z, 6 + fr * 4, 3 + fr * 2, 0.12 + fr * 0.12, [0xffd447, 0xffffff, 0xff7a3a, 0x7ad0ff, 0x9dff7a], false, 1.6);
     } else if (e.kind === 'supersize') {
       // super size: a ring burst in her color plus gold, sized to the new (biggest) scale
       const big = Math.max(fr, e.power * TUNING.FUNNEL_RADIUS);
@@ -3510,14 +3876,22 @@ function createBot(G, view) {
 const Discoveries = (() => {
   const worlds = [{ name: 'Farm city', icon: '🌪️' },
     ...TUNING.THEME_ORDER.map(key => TUNING.THEMES[key]), TUNING.THEME_MIX];
+  const beach = worlds.length;
+  worlds.push(BEACH_INFO);
   const space = worlds.length;
   const catalog = worlds.map((world, i) => {
+    if(i===beach) return BEACH_TYPES;
     const theme = themeForLoop(i);
     return TYPES.filter(type => !type.theme || type.theme === theme || theme === 'all');
   });
   catalog.push([...SPACE_TYPES, ...GALAXY_TYPES, ...UNIVERSE_TYPES]);
   worlds.push({ name: 'Space', icon: '🌌' });
   const labels = {
+    beachball:['Beach ball','🏐'], pail:['Sand bucket','🪣'], float:['Swim ring','🛟'],
+    surfboard:['Surfboard','🏄'], parasol:['Beach umbrella','⛱️'], jetski:['Jet ski','🌊'],
+    kiosk:['Beach kiosk','🍦'], palm:['Palm tree','🌴'], lifeguard:['Guard tower','🛟'],
+    catamaran:['Catamaran','⛵'],hotel:['Beach hotel','🏨'],yacht:['Yacht','🛥️'],
+    wheel:['Ferris wheel','🎡'],cruise:['Cruise ship','🛳️'],
     leaf:['Leaf','🍂'],
     paper:['Paper','📄'],
     trash:['Scrap','🗑️'],
@@ -3617,6 +3991,7 @@ const Discoveries = (() => {
     [['snowball', 4, 'Catch 4 snowballs'], ['snowman', 2, 'Pick up 2 snowmen'], ['icecastle', 1, 'Lift an ice castle']],
     [['helmet', 4, 'Find 4 helmets'], ['catapult', 2, 'Lift 2 catapults'], ['dragon', 1, 'Catch a dragon']],
     [['penguin', 1, 'Find a penguin'], ['lollipop', 2, 'Gather 2 lollipops'], ['bronto', 1, 'Catch a brontosaurus']],
+    [['parasol', 3, 'Lift 3 beach umbrellas'], ['jetski', 2, 'Catch 2 jet skis'], ['wheel', 1, 'Spin off the Ferris wheel']],
     [['rock_s', 4, 'Gather 4 small asteroids'], ['g_reddwarf', 2, 'Catch 2 red dwarfs'], ['u_spiral', 1, 'Swallow a spiral galaxy']],
   ];
   const limits = catalog.map((types, i) => new Map(types.map(({ id }) =>
@@ -3627,6 +4002,8 @@ const Discoveries = (() => {
     if (typeof raw === 'string') {
       try { raw = JSON.parse(raw); } catch { raw = null; }
     }
+    // The final page in 1.2 was Space. Insert an empty Beach page before it.
+    if(Array.isArray(raw) && raw.length===space) raw=[...raw.slice(0,beach),{},raw[beach]];
     return limits.map((limit, i) => {
       const saved = {};
       for (const [id, max] of limit) {
@@ -3658,7 +4035,7 @@ const Discoveries = (() => {
       })),
     }));
   }
-  return { create, collect, pages, goals, space, worlds };
+  return { create, collect, pages, goals, beach, space, worlds };
 })();
 function openBook({ pages, unlocked, selected, onSelect, onClose }) {
   const opener = document.activeElement;
@@ -3697,7 +4074,7 @@ function openBook({ pages, unlocked, selected, onSelect, onClose }) {
   let chosenWorld;
 
   const pageButtons = pages.map((page, index) => {
-    const locked = index < pages.length - 1 && index > unlocked;
+    const locked = index < pages.length - 1 && index > unlocked && index !== Discoveries.beach;
     const label = button('');
     const icon = node('span', 'book-world-icon', locked ? '🔒' : page.icon);
     icon.setAttribute('aria-hidden', 'true');
@@ -3710,7 +4087,7 @@ function openBook({ pages, unlocked, selected, onSelect, onClose }) {
 
   function showPage(index) {
     const page = pages[index];
-    const locked = index < pages.length - 1 && index > unlocked;
+    const locked = index < pages.length - 1 && index > unlocked && index !== Discoveries.beach;
     const worldName = node('h3', 'book-world-name', page.name);
     worldName.id = 'book-world-name';
     content.replaceChildren(worldName);
@@ -4046,8 +4423,8 @@ function boot() {
       if (app.steeredTown) announceSkins(skins.completed(themeForLoop(app.loop)));
       app.finishedWorld = app.loop;
       app.finishedFinds = runFinds;
-      app.loop = Math.min(lastWorld, app.loop + 1);
-      if (app.loop > app.unlocked) {
+      if (app.loop !== Discoveries.beach) app.loop = Math.min(lastWorld, app.loop + 1);
+      if (app.loop !== Discoveries.beach && app.loop > app.unlocked) {
         app.unlocked = app.loop;
         writeStore(LOOP_KEY, String(app.unlocked));
       }
@@ -4078,14 +4455,14 @@ function boot() {
   if (!Array.isArray(records)) records = [];
   const rushBest = () => Number.isSafeInteger(records[app.loop]) ? records[app.loop] : 0;
   const BOOK_KEY = 'twisty-book-v1';
-  const lastWorld = Discoveries.space - 1;
+  const lastWorld = Discoveries.beach - 1;
   app.unlocked = Math.min(lastWorld, Math.max(0, parseInt(readStore(LOOP_KEY, '0'), 10) || 0));
   app.loop = app.unlocked;
   const book = Discoveries.create(readStore(BOOK_KEY, ''));
   let runFinds = 0;
   const worldButton = document.getElementById('world-book');
   function selectWorld(index) {
-    if (!Number.isInteger(index) || index < 0 || index > app.unlocked) return;
+    if (!Number.isInteger(index) || index < 0 || (index > app.unlocked && index !== Discoveries.beach)) return;
     app.loop = index;
     const world = Discoveries.worlds[index];
     readout('world-choice', world.icon + ' ' + world.name);
@@ -4135,7 +4512,7 @@ function boot() {
       showGoal();
       const earned = Discoveries.goals(book, page).find(g => g.id === id && g.done);
       if (earned) {
-        window.TwistyMetrics?.challenge(earned.id,game.stage,game.tier);
+        if(game.theme!=='beach') window.TwistyMetrics?.challenge(earned.id,game.stage,game.tier);
         showToast('✓ ' + earned.label);
         app.audio.chime();
       }
@@ -4145,8 +4522,8 @@ function boot() {
   app.timerMode = savedTimerMode === 'adult' ? 'long' :
     Object.hasOwn(TUNING.LEVEL_TIMERS, savedTimerMode) ? savedTimerMode : TUNING.LEVEL_TIMER_DEFAULT;
   function loadBest() { try { const b = JSON.parse(readStore(BEST_KEY, '{}')); return b && typeof b === 'object' ? b : {}; } catch (e) { return {}; } }
-  function bestFor(mode, id) { const b = loadBest(); const v = b[mode] && b[mode][id]; return Number.isFinite(v) ? v : null; }
-  function setBest(mode, id, t) { const b = loadBest(); b[mode] = b[mode] || {}; b[mode][id] = t; writeStore(BEST_KEY, JSON.stringify(b)); }
+  function bestFor(mode, id) { if(app.loop===Discoveries.beach) mode='beach-'+mode; const b = loadBest(); const v = b[mode] && b[mode][id]; return Number.isFinite(v) ? v : null; }
+  function setBest(mode, id, t) { if(app.loop===Discoveries.beach) mode='beach-'+mode; const b = loadBest(); b[mode] = b[mode] || {}; b[mode][id] = t; writeStore(BEST_KEY, JSON.stringify(b)); }
   // The clock can complete an unattended level. Only played levels finished before 0 can rank.
   function recordLevel(G, e) {
     const t = Number.isFinite(e.levelT) ? e.levelT : G.levelT, prev = bestFor(G.timerMode, G.stage);
@@ -4197,11 +4574,11 @@ function boot() {
       chain.lastElementChild.style.transform = 'scaleX(' + Math.min(1,(G.comboUntil-G.levelT)/COMBO_WINDOW) + ')';
     }
     const strength = app.G.tier - 1;
-    readout('hud-form', town ? (strength ? 'F' + strength + ' tornado' : 'Dust devil') : 'Black hole');
+    readout('hud-form', G.wet ? 'Waterspout' : G.flood ? 'Flash flood' : town ? (strength ? 'F' + strength + ' tornado' : 'Dust devil') : 'Black hole');
     hud.classList.toggle('f5', town && strength === 5);
     readout('hud-time',formatDuration(town?s.tornadoSeconds:s.blackholeSeconds));
     readout('hud-total',formatDuration(s.totalSeconds));
-    readout('hud-mass',(town?'Farm city consumed: ':'Game universe consumed: ')+formatPercent(town?s.tornadoPercent:s.blackholePercent));
+    readout('hud-mass',(G.theme==='beach'?'Beach City consumed: ':town?'Farm city consumed: ':'Game universe consumed: ')+formatPercent(town?s.tornadoPercent:s.blackholePercent));
     updateLevelClock();
   }
   const countdownEl = document.getElementById('countdown'), ringEl = document.getElementById('countdown-ring'), arrowEl = document.getElementById('goal-arrow'), hudClock = document.getElementById('hud-clock');
@@ -4278,7 +4655,7 @@ function boot() {
     fillLevelTable(app.completedLevels||{});
     // The biggest black hole pulls you in on Long.
     document.getElementById('results-title').textContent = app.completedSwallowed ? 'Swallowed by the black hole!' : 'What a whirlwind!';
-    document.getElementById('results-subtitle').textContent = app.completedSwallowed ? 'You reached the biggest black hole, and it was hungrier than you' : 'Your journey from farm city to universe';
+    document.getElementById('results-subtitle').textContent = app.completedSwallowed ? 'You reached the biggest black hole, and it was hungrier than you' : 'Your journey from '+Discoveries.worlds[app.finishedWorld].name+' to universe';
     pauseButton.classList.add('hidden');
     results.classList.remove('hidden');updateRunHud();
     document.getElementById('result-details').scrollTop = 0;
@@ -4309,7 +4686,7 @@ function boot() {
     app.R.renderer.setPixelRatio(q.base * QUALITY[to]); onResize();
   }
   function showWorldCard(theme) {
-    const info = themeInfo(theme); if (!info || app.simMode) return;
+    const info = themeInfo(theme); if (!info || app.simMode || theme==='beach') return;
     worldCard.querySelector('.icon').textContent = info.icon; worldCard.querySelector('.name').textContent = info.name;
     worldCard.classList.add('hidden'); void worldCard.offsetWidth; worldCard.classList.remove('hidden');
     clearTimeout(showWorldCard.t); showWorldCard.t = setTimeout(() => worldCard.classList.add('hidden'), 3300);
@@ -4346,7 +4723,8 @@ function boot() {
     document.getElementById('result-levels-title').textContent = 'Level times · ' + (TIMER_NAMES[mode] || mode);
     const row = (name, now, best, star) => { const tr = document.createElement('tr'); for (const [txt, cls] of [[name], [now], [best, star ? 'star' : '']]) { const td = document.createElement('td'); td.textContent = txt; if (cls) td.className = cls; tr.appendChild(td); } body.appendChild(tr); };
     let total = 0, complete = true, clean = true;
-    for (const [id, name] of LEVEL_NAMES) {
+    for (const [id, label] of LEVEL_NAMES) {
+      const name=id==='town'?Discoveries.worlds[app.finishedWorld].name:label;
       const L = levels[id], b = bestFor(mode, id), fb = b === null ? '–' : formatDuration(b); if (!L) { complete = false; row(name, '–', fb, false); continue; }
       total += L.t; if (!L.ranked) clean = false;
       row(name, formatDuration(L.t) + (L.ranked ? '' : ' ⏱'), fb + (L.newBest ? ' ★' : ''), L.newBest);
@@ -4546,6 +4924,7 @@ function boot() {
     startEl.classList.add('hidden');
     pauseButton.classList.remove('hidden');
     showWorldCard(app.G.theme);
+    if(app.G.theme==='beach') document.getElementById('rotate')?.classList.add('hidden');
     setTimeout(() => { const r = document.getElementById('rotate'); if (r) r.classList.add('hidden'); }, 4000);
     app.audio.start();
     app.audio.setPaused(false); app.audio.setMuted(app.muted);

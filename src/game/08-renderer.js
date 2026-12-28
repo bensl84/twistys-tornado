@@ -354,11 +354,11 @@ function createRenderer(THREE, canvas, opts) {
     const g = new THREE.LatheGeometry(pts, GRAPHICS.funnelSegments);
     return g;
   })();
-  const funnelUniforms = { uSkin: { value: 0 }, uTime: { value: 0 }, uLean: { value: new THREE.Vector2(0, 0) }, uSquash: { value: 1 }, uScale: { value: new THREE.Vector2(1, 1) }, uColor: { value: new THREE.Color(0xa99c8a) }, uCore: { value: new THREE.Color(0x6a5f55) }, uAlpha: { value: 0.66 }, uSky: { value: new THREE.Color(0xb8cbdc) }, uFog: { value: new THREE.Vector2(70, 400) }, uSeed: { value: 0 } };
+  const funnelUniforms = { uWater: {value:0}, uSkin: { value: 0 }, uTime: { value: 0 }, uLean: { value: new THREE.Vector2(0, 0) }, uSquash: { value: 1 }, uScale: { value: new THREE.Vector2(1, 1) }, uColor: { value: new THREE.Color(0xa99c8a) }, uCore: { value: new THREE.Color(0x6a5f55) }, uAlpha: { value: 0.66 }, uSky: { value: new THREE.Color(0xb8cbdc) }, uFog: { value: new THREE.Vector2(70, 400) }, uSeed: { value: 0 } };
   const funnelMat = new THREE.ShaderMaterial({
     uniforms: funnelUniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: `
-      uniform float uTime; uniform vec2 uLean; uniform float uSquash; uniform vec2 uScale;
+      uniform float uWater; uniform float uTime; uniform vec2 uLean; uniform float uSquash; uniform vec2 uScale;
       varying float vY; varying vec2 vRing; varying float vFacing; varying float vFogDepth;
       void main(){
         vec3 p = position; // unit funnel: radius ~ [0.35,1.9], y in [0,1]
@@ -366,7 +366,10 @@ function createRenderer(THREE, canvas, opts) {
         float twist = uTime * 1.6 - p.y * 4.0;
         float wob = 0.06 * sin(vA * 3.0 + twist) + 0.04 * sin(vA * 5.0 - twist * 1.7 + p.y * 9.0);
         p.xz *= (1.0 + wob) * uScale.x / max(uSquash, 0.2);
-        p.y *= uScale.y * uSquash;
+        float neck=sin(p.y*3.14159);
+        p.xz*=1.+uWater*(.5*exp(-17.*p.y)-.63*neck);
+        p.x+=uWater*uScale.x*neck*.61*sin(p.y*6.+uTime*.6);
+        p.y *= uScale.y * uSquash * (1.+.23*uWater);
         // top lags behind the base (lean), quadratic with height
         p.xz += uLean * (p.y / max(uScale.y, 0.001)) * (p.y / max(uScale.y, 0.001));
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
@@ -375,7 +378,7 @@ function createRenderer(THREE, canvas, opts) {
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `
-      uniform float uSkin; uniform float uTime; uniform vec3 uColor; uniform vec3 uCore; uniform float uAlpha; uniform vec3 uSky; uniform vec2 uFog;
+      uniform float uWater; uniform float uSkin; uniform float uTime; uniform vec3 uColor; uniform vec3 uCore; uniform float uAlpha; uniform vec3 uSky; uniform vec2 uFog;
       varying float vY; varying vec2 vRing; varying float vFacing; varying float vFogDepth;
       void main(){
         float vA = atan(vRing.y,vRing.x); // interpolate direction, not the angle across its wrap seam
@@ -421,10 +424,12 @@ function createRenderer(THREE, canvas, opts) {
             col = mix(col,vec3(.06,.01,.23),.55)+vec3(.55,.14,.91)*dust+vec3(2.)*stars;
           }
         }
+        float mist=smoothstep(.55,1.,sin(spin*2.+vY*44.));
+        col=mix(col,mix(vec3(.002,.08,.51),vec3(.48,.99,1.),.24+mist*.6+vY*.15),uWater*.92);
         float f = clamp((vFogDepth - uFog.x) / (uFog.y - uFog.x), 0.0, 1.0);
         col = mix(col, uSky, f);
         float silhouette = smoothstep(0.0,0.28,vFacing);
-        gl_FragColor = vec4(col, uAlpha * dens * edge * base * silhouette);
+        gl_FragColor = vec4(col, uAlpha * mix(dens,1.,uWater*.80) * edge * base * silhouette);
         #include <colorspace_fragment>
       }`,
   });
@@ -737,7 +742,13 @@ function createRenderer(THREE, canvas, opts) {
   const ENVS = { town: { sky: 0xb8cbdc }, solar: { sky: 0x05060f }, galaxy: { sky: 0x08051a }, universe: { sky: 0x020208 } };
   // Discovery worlds: snow and candy towns get their own ground; every other town keeps the grass texture.
   const groundTint = { snow: 0xf1f6fb, candy: 0xf7cfe2 };
+  let coast;
   function setTheme(theme) {
+    if(theme==='beach') {
+      coast ??= createCoast(THREE,scene);
+      townGroup.visible=false;
+    }
+    if(coast) coast.group.visible=theme==='beach';
     const g = themeGround(theme), m = ground.material;
     const wantMap = g ? null : gtex, wantColor = g ? groundTint[g] : 0xf2fff6;
     if (m.map !== wantMap) { m.map = wantMap; m.needsUpdate = true; }
@@ -897,7 +908,7 @@ function createRenderer(THREE, canvas, opts) {
     prevLeanX += (leanTx - prevLeanX) * lk; prevLeanZ += (leanTz - prevLeanZ) * lk;
     const accMag = Math.hypot(G.acc.x, G.acc.z) / (T.ACCEL * G.speedScale());
     const squash = 1 - 0.18 * clamp(accMag, 0, 1) + 0.06 * Math.sin(G.tick * 0.35);
-    for (const u of [funnelUniforms, coreMat.uniforms]) { u.uTime.value = G.tick * DT * T.SPIN; u.uLean.value.set(prevLeanX, prevLeanZ); u.uSquash.value = squash; u.uScale.value.set(stormRadius, fh); }
+    for (const u of [funnelUniforms, coreMat.uniforms]) { u.uWater.value=G.water; u.uTime.value = G.tick * DT * T.SPIN; u.uLean.value.set(prevLeanX, prevLeanZ); u.uSquash.value = squash; u.uScale.value.set(stormRadius, fh); }
     coreMat.uniforms.uScale.value.set(stormRadius * 0.55, fh * 0.9);
     funnel.position.set(G.pos.x, 0, G.pos.z); core.position.set(G.pos.x, 0, G.pos.z);
     const isBH = form === 'blackhole';
@@ -915,6 +926,7 @@ function createRenderer(THREE, canvas, opts) {
       scene.fog.near *= (1 - night) ** 6;
       scene.fog.far = lerp(fr * depth, scene.fog.far, (1 - night) ** 6);
     }
+    if (coast?.group.visible) coast.update(G,reducedMotion?.matches,fold);
     const liveCore = isBH || fold > 0;
     funnel.visible = core.visible = fold < 1;
     bhGroup.visible = liveCore;
@@ -954,6 +966,7 @@ function createRenderer(THREE, canvas, opts) {
       const target = isBH ? bhCenter : funnel.position;
       camera.position.lerp(target, k * 0.985); camera.fov = T.FOV + 40 * k; camera.updateProjectionMatrix(); camera.lookAt(target);
     }
+    skirt.material.opacity=1-G.water;
     skirt.position.set(G.pos.x, 0.06, G.pos.z); skirt.scale.setScalar(fr * (7 + 5 * storm)); skirt.rotation.z = G.tick * 0.05 * T.SPIN;
     blob.position.set(G.pos.x, 0.05, G.pos.z); blob.scale.setScalar(fr * 1.6);
     // debris ring (tornado: climbs the funnel; black hole: flat streaks circling the disk, fastest at the inner edge)
@@ -978,7 +991,7 @@ function createRenderer(THREE, canvas, opts) {
         lx *= 1 - fold; lz *= 1 - fold;
       }
       dummy.position.set(G.pos.x + Math.cos(a) * rr + lx, y, G.pos.z + Math.sin(a) * rr + lz);
-      const cs = chipScale * d.s * (1 + .65 * storm) * (0.5 + Math.pow(fr, 0.8) * 0.8);
+      const cs = chipScale * (1-G.water*.98) * d.s * (1 + .65 * storm) * (0.5 + Math.pow(fr, 0.8) * 0.8);
       if (isBH) { dummy.rotation.set(rt * 3 + d.spin, a, d.spin); dummy.scale.setScalar(cs); }
       else {
         // around the tornado each chip is a thin horizontal streak lying along its orbit: spinning lines, not balls
@@ -993,6 +1006,7 @@ function createRenderer(THREE, canvas, opts) {
     for (const o of G.absorbing) {
       if (G.stage === 'solar' && tides?.active(o)) { hideInstance(o); continue; }
       // The detached halves and wall panels replace the solid house during pickup.
+      if (o.type.id==='wheel' && !reducedMotion?.matches) { hideInstance(o); continue; }
       if (G.stage === 'town' && fragments.replacesBuilding(o)) { hideInstance(o); continue; }
       const t = o.absorbT, ant = T.SPIRAL_ANTICIPATION;
       let x, y, z, s, rx, rz;
@@ -1060,11 +1074,11 @@ function createRenderer(THREE, canvas, opts) {
     const fr = G.funnelR();
     if (e.kind === 'absorb') {
       const o = G.objs[e.id]; hideInstance(o);
-      const n = Math.round(6 + 26 * e.frac);
+      const n = G.theme === 'beach' ? 5 : Math.round(6 + 26 * e.frac);
       emitParticles(n, G.pos.x, 0.2 + fr * 0.5, G.pos.z, 2 + e.frac * 6 * fr, 3 + 6 * fr * e.frac, 0.08 + 0.12 * e.size, o.type.colors, true, 0.8 + e.frac);
       // Playtest 1: 'go inside houses' -- buildings burst into their furniture, which spirals up the funnel
       if (FURNISHED[o.type.id]) emitParticles(FURNISHED[o.type.id], G.pos.x, 0.5, G.pos.z, 3 + fr, 4 + fr * 0.8, 0.045 * e.size + 0.25, FURNITURE, true, 1.4 + e.frac);
-      if (e.firstOfTier) emitParticles(90, G.pos.x, 0.5, G.pos.z, 4 + fr * 3, 4 + fr * 2, 0.1 + e.size * 0.08, [0xffd447, 0xffffff, 0xff7a3a, 0x7ad0ff], false, 1.4);
+      if (e.firstOfTier) emitParticles(G.theme==='beach'?18:90, G.pos.x, 0.5, G.pos.z, 4 + fr * 3, 4 + fr * 2, 0.1 + e.size * 0.08, [0xffd447, 0xffffff, 0xff7a3a, 0x7ad0ff], false, 1.4);
     } else if (e.kind === 'dust') {
       const o = G.objs[e.id]; hideInstance(o);
       emitParticles(4, G.pos.x, 0.2 + fr * 0.3, G.pos.z, 1 + fr, 2 + fr, 0.06 + 0.1 * e.size, o.type.colors, true, 0.6);
@@ -1073,12 +1087,12 @@ function createRenderer(THREE, canvas, opts) {
     } else if (e.kind === 'rattle') {
       const o = G.objs[e.id]; o.rattleTick = G.tick * DT; o.rattleAmp = 1; if (!rattling.includes(o)) rattling.push(o);
       emitParticles(5, o.x, o.size * 0.5, o.z, 1.5 + o.size * 0.3, 1.5 + o.size * 0.25, 0.05 + 0.04 * o.size, [0x8a7a62, 0xb0a48c], false, 0.7);
-    } else if (e.kind === 'puff') {
+    } else if (e.kind === 'puff' && !G.wet) {
       emitParticles(5, G.pos.x, 0.1, G.pos.z, 1.5 + fr * 2, 1.2 + fr * 0.8, 0.12 + fr * 0.15, [0x9a8a6a, 0xb5a789, 0x7d7059], false, 0.7 + fr * 0.1);
     } else if (e.kind === 'squeeze') {
       emitParticles(30, G.pos.x, 0.3, G.pos.z, 3 + fr * 2, 2 + fr, 0.1 + fr * 0.1, [0x8a7a62, 0xb0a48c], false, 0.8);
     } else if (e.kind === 'tierup') {
-      emitParticles(140, G.pos.x, 0.3, G.pos.z, 6 + fr * 4, 3 + fr * 2, 0.12 + fr * 0.12, [0xffd447, 0xffffff, 0xff7a3a, 0x7ad0ff, 0x9dff7a], false, 1.6);
+      emitParticles(G.theme==='beach'?38:140, G.pos.x, 0.3, G.pos.z, 6 + fr * 4, 3 + fr * 2, 0.12 + fr * 0.12, [0xffd447, 0xffffff, 0xff7a3a, 0x7ad0ff, 0x9dff7a], false, 1.6);
     } else if (e.kind === 'supersize') {
       // super size: a ring burst in her color plus gold, sized to the new (biggest) scale
       const big = Math.max(fr, e.power * TUNING.FUNNEL_RADIUS);

@@ -2,14 +2,22 @@
 const Discoveries = (() => {
   const worlds = [{ name: 'Farm city', icon: '🌪️' },
     ...TUNING.THEME_ORDER.map(key => TUNING.THEMES[key]), TUNING.THEME_MIX];
+  const beach = worlds.length;
+  worlds.push(BEACH_INFO);
   const space = worlds.length;
   const catalog = worlds.map((world, i) => {
+    if(i===beach) return BEACH_TYPES;
     const theme = themeForLoop(i);
     return TYPES.filter(type => !type.theme || type.theme === theme || theme === 'all');
   });
   catalog.push([...SPACE_TYPES, ...GALAXY_TYPES, ...UNIVERSE_TYPES]);
   worlds.push({ name: 'Space', icon: '🌌' });
   const labels = {
+    beachball:['Beach ball','🏐'], pail:['Sand bucket','🪣'], float:['Swim ring','🛟'],
+    surfboard:['Surfboard','🏄'], parasol:['Beach umbrella','⛱️'], jetski:['Jet ski','🌊'],
+    kiosk:['Beach kiosk','🍦'], palm:['Palm tree','🌴'], lifeguard:['Guard tower','🛟'],
+    catamaran:['Catamaran','⛵'],hotel:['Beach hotel','🏨'],yacht:['Yacht','🛥️'],
+    wheel:['Ferris wheel','🎡'],cruise:['Cruise ship','🛳️'],
     leaf:['Leaf','🍂'],
     paper:['Paper','📄'],
     trash:['Scrap','🗑️'],
@@ -109,6 +117,7 @@ const Discoveries = (() => {
     [['snowball', 4, 'Catch 4 snowballs'], ['snowman', 2, 'Pick up 2 snowmen'], ['icecastle', 1, 'Lift an ice castle']],
     [['helmet', 4, 'Find 4 helmets'], ['catapult', 2, 'Lift 2 catapults'], ['dragon', 1, 'Catch a dragon']],
     [['penguin', 1, 'Find a penguin'], ['lollipop', 2, 'Gather 2 lollipops'], ['bronto', 1, 'Catch a brontosaurus']],
+    [['parasol', 3, 'Lift 3 beach umbrellas'], ['jetski', 2, 'Catch 2 jet skis'], ['wheel', 1, 'Spin off the Ferris wheel']],
     [['rock_s', 4, 'Gather 4 small asteroids'], ['g_reddwarf', 2, 'Catch 2 red dwarfs'], ['u_spiral', 1, 'Swallow a spiral galaxy']],
   ];
   const limits = catalog.map((types, i) => new Map(types.map(({ id }) =>
@@ -119,6 +128,8 @@ const Discoveries = (() => {
     if (typeof raw === 'string') {
       try { raw = JSON.parse(raw); } catch { raw = null; }
     }
+    // The final page in 1.2 was Space. Insert an empty Beach page before it.
+    if(Array.isArray(raw) && raw.length===space) raw=[...raw.slice(0,beach),{},raw[beach]];
     return limits.map((limit, i) => {
       const saved = {};
       for (const [id, max] of limit) {
@@ -150,5 +161,5 @@ const Discoveries = (() => {
       })),
     }));
   }
-  return { create, collect, pages, goals, space, worlds };
+  return { create, collect, pages, goals, beach, space, worlds };
 })();

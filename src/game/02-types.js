@@ -164,3 +164,19 @@ const STAGES = {
   universe: { types: UNIVERSE_TYPES, byId: UNIVERSE_TYPE_BY_ID, goal: 'u_everything', thresholds: () => TUNING.UNIVERSE_THRESHOLDS, startPower: () => TUNING.UNIVERSE_START_POWER, startPos: () => [0, 0], generate: seed => generateField(seed * 11 + 5, UNIVERSE_TYPE_BY_ID, TUNING.UNIVERSE_SCATTER, TUNING.UNIVERSE_RADIUS, TUNING.UNIVERSE_START_KIT, TUNING.UNIVERSE_LANDMARKS.concat([['u_everything', TUNING.EVERYTHING_POS[0], TUNING.EVERYTHING_POS[1]]])), next: 'town', form: 'blackhole', env: 'universe', speedMult: () => TUNING.SPACE_SPEED_MULT, growthMult: () => TUNING.SPACE_GROWTH_MULT, last: true },
 };
 
+
+// Beach is a bonus town, separate from the original campaign and Gold requirements.
+const BEACH_INFO = { name: 'Beach City', icon: '🏖️' };
+const BEACH_TYPES = [
+  ['beachball',1,.46,.23], ['pail',1,.55,.24], ['float',1,.78,.39],
+  ['surfboard',2,1.12,.53], ['parasol',2,1.68,.64], ['jetski',3,2.35,1],
+  ['kiosk',3,3.35,1.45], ['palm',3,4.65,1], ['lifeguard',3,5.9,1.8],
+  ['catamaran',4,7.8,3], ['hotel',4,10.4,4], ['yacht',5,13.2,5.8],
+  ['wheel',5,17.5,7.6], ['cruise',6,24,10]
+].map(([id,tier,size,foot],index) => ({
+  id,tier,size,foot,index,blocks:false,
+  colors: [0xff4555,0x1676ec,0xffb313,0x13bba5,0xfc5b9b]
+}));
+const BEACH = {...STAGES.town, types: BEACH_TYPES, goal: 'cruise',
+  byId: Object.fromEntries(BEACH_TYPES.map(t => [t.id,t])),
+  generate: seed => generateWorld(seed,'beach')};

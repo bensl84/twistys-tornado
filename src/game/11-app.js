@@ -79,8 +79,8 @@ function boot() {
       if (app.steeredTown) announceSkins(skins.completed(themeForLoop(app.loop)));
       app.finishedWorld = app.loop;
       app.finishedFinds = runFinds;
-      app.loop = Math.min(lastWorld, app.loop + 1);
-      if (app.loop > app.unlocked) {
+      if (app.loop !== Discoveries.beach) app.loop = Math.min(lastWorld, app.loop + 1);
+      if (app.loop !== Discoveries.beach && app.loop > app.unlocked) {
         app.unlocked = app.loop;
         writeStore(LOOP_KEY, String(app.unlocked));
       }
@@ -117,14 +117,14 @@ function boot() {
   if (!Array.isArray(records)) records = [];
   const rushBest = () => Number.isSafeInteger(records[app.loop]) ? records[app.loop] : 0;
   const BOOK_KEY = 'twisty-book-v1';
-  const lastWorld = Discoveries.space - 1;
+  const lastWorld = Discoveries.beach - 1;
   app.unlocked = Math.min(lastWorld, Math.max(0, parseInt(readStore(LOOP_KEY, '0'), 10) || 0));
   app.loop = app.unlocked;
   const book = Discoveries.create(readStore(BOOK_KEY, ''));
   let runFinds = 0;
   const worldButton = document.getElementById('world-book');
   function selectWorld(index) {
-    if (!Number.isInteger(index) || index < 0 || index > app.unlocked) return;
+    if (!Number.isInteger(index) || index < 0 || (index > app.unlocked && index !== Discoveries.beach)) return;
     app.loop = index;
     const world = Discoveries.worlds[index];
     readout('world-choice', world.icon + ' ' + world.name);
@@ -174,7 +174,7 @@ function boot() {
       showGoal();
       const earned = Discoveries.goals(book, page).find(g => g.id === id && g.done);
       if (earned) {
-        window.TwistyMetrics?.challenge(earned.id,game.stage,game.tier);
+        if(game.theme!=='beach') window.TwistyMetrics?.challenge(earned.id,game.stage,game.tier);
         showToast('✓ ' + earned.label);
         app.audio.chime();
       }
@@ -184,8 +184,8 @@ function boot() {
   app.timerMode = savedTimerMode === 'adult' ? 'long' :
     Object.hasOwn(TUNING.LEVEL_TIMERS, savedTimerMode) ? savedTimerMode : TUNING.LEVEL_TIMER_DEFAULT;
   function loadBest() { try { const b = JSON.parse(readStore(BEST_KEY, '{}')); return b && typeof b === 'object' ? b : {}; } catch (e) { return {}; } }
-  function bestFor(mode, id) { const b = loadBest(); const v = b[mode] && b[mode][id]; return Number.isFinite(v) ? v : null; }
-  function setBest(mode, id, t) { const b = loadBest(); b[mode] = b[mode] || {}; b[mode][id] = t; writeStore(BEST_KEY, JSON.stringify(b)); }
+  function bestFor(mode, id) { if(app.loop===Discoveries.beach) mode='beach-'+mode; const b = loadBest(); const v = b[mode] && b[mode][id]; return Number.isFinite(v) ? v : null; }
+  function setBest(mode, id, t) { if(app.loop===Discoveries.beach) mode='beach-'+mode; const b = loadBest(); b[mode] = b[mode] || {}; b[mode][id] = t; writeStore(BEST_KEY, JSON.stringify(b)); }
   // The clock can complete an unattended level. Only played levels finished before 0 can rank.
   function recordLevel(G, e) {
     const t = Number.isFinite(e.levelT) ? e.levelT : G.levelT, prev = bestFor(G.timerMode, G.stage);
@@ -236,11 +236,11 @@ function boot() {
       chain.lastElementChild.style.transform = 'scaleX(' + Math.min(1,(G.comboUntil-G.levelT)/COMBO_WINDOW) + ')';
     }
     const strength = app.G.tier - 1;
-    readout('hud-form', town ? (strength ? 'F' + strength + ' tornado' : 'Dust devil') : 'Black hole');
+    readout('hud-form', G.wet ? 'Waterspout' : G.flood ? 'Flash flood' : town ? (strength ? 'F' + strength + ' tornado' : 'Dust devil') : 'Black hole');
     hud.classList.toggle('f5', town && strength === 5);
     readout('hud-time',formatDuration(town?s.tornadoSeconds:s.blackholeSeconds));
     readout('hud-total',formatDuration(s.totalSeconds));
-    readout('hud-mass',(town?'Farm city consumed: ':'Game universe consumed: ')+formatPercent(town?s.tornadoPercent:s.blackholePercent));
+    readout('hud-mass',(G.theme==='beach'?'Beach City consumed: ':town?'Farm city consumed: ':'Game universe consumed: ')+formatPercent(town?s.tornadoPercent:s.blackholePercent));
     updateLevelClock();
   }
   const countdownEl = document.getElementById('countdown'), ringEl = document.getElementById('countdown-ring'), arrowEl = document.getElementById('goal-arrow'), hudClock = document.getElementById('hud-clock');
@@ -317,7 +317,7 @@ function boot() {
     fillLevelTable(app.completedLevels||{});
     // The biggest black hole pulls you in on Long.
     document.getElementById('results-title').textContent = app.completedSwallowed ? 'Swallowed by the black hole!' : 'What a whirlwind!';
-    document.getElementById('results-subtitle').textContent = app.completedSwallowed ? 'You reached the biggest black hole, and it was hungrier than you' : 'Your journey from farm city to universe';
+    document.getElementById('results-subtitle').textContent = app.completedSwallowed ? 'You reached the biggest black hole, and it was hungrier than you' : 'Your journey from '+Discoveries.worlds[app.finishedWorld].name+' to universe';
     pauseButton.classList.add('hidden');
     results.classList.remove('hidden');updateRunHud();
     document.getElementById('result-details').scrollTop = 0;
@@ -348,7 +348,7 @@ function boot() {
     app.R.renderer.setPixelRatio(q.base * QUALITY[to]); onResize();
   }
   function showWorldCard(theme) {
-    const info = themeInfo(theme); if (!info || app.simMode) return;
+    const info = themeInfo(theme); if (!info || app.simMode || theme==='beach') return;
     worldCard.querySelector('.icon').textContent = info.icon; worldCard.querySelector('.name').textContent = info.name;
     worldCard.classList.add('hidden'); void worldCard.offsetWidth; worldCard.classList.remove('hidden');
     clearTimeout(showWorldCard.t); showWorldCard.t = setTimeout(() => worldCard.classList.add('hidden'), 3300);
@@ -385,7 +385,8 @@ function boot() {
     document.getElementById('result-levels-title').textContent = 'Level times · ' + (TIMER_NAMES[mode] || mode);
     const row = (name, now, best, star) => { const tr = document.createElement('tr'); for (const [txt, cls] of [[name], [now], [best, star ? 'star' : '']]) { const td = document.createElement('td'); td.textContent = txt; if (cls) td.className = cls; tr.appendChild(td); } body.appendChild(tr); };
     let total = 0, complete = true, clean = true;
-    for (const [id, name] of LEVEL_NAMES) {
+    for (const [id, label] of LEVEL_NAMES) {
+      const name=id==='town'?Discoveries.worlds[app.finishedWorld].name:label;
       const L = levels[id], b = bestFor(mode, id), fb = b === null ? '–' : formatDuration(b); if (!L) { complete = false; row(name, '–', fb, false); continue; }
       total += L.t; if (!L.ranked) clean = false;
       row(name, formatDuration(L.t) + (L.ranked ? '' : ' ⏱'), fb + (L.newBest ? ' ★' : ''), L.newBest);
@@ -595,6 +596,7 @@ function boot() {
     startEl.classList.add('hidden');
     pauseButton.classList.remove('hidden');
     showWorldCard(app.G.theme);
+    if(app.G.theme==='beach') document.getElementById('rotate')?.classList.add('hidden');
     setTimeout(() => { const r = document.getElementById('rotate'); if (r) r.classList.add('hidden'); }, 4000);
     app.audio.start();
     app.audio.setPaused(false); app.audio.setMuted(app.muted);

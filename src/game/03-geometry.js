@@ -113,6 +113,7 @@ function makeGeometryBuilders(THREE) {
     }
   }
   const builders = {
+    ...beachModels(THREE, push, merge, T),
     leaf() {
       const g = new THREE.BufferGeometry();
       const v = [ -0.13, 0, 0,  0, 0, -0.24,  0.13, 0, 0,   -0.13, 0, 0,  0.13, 0, 0,  0, 0, 0.2,   -0.13, 0, 0,  0.13, 0, 0,  0, 0, -0.24,   -0.13, 0, 0,  0, 0, 0.2,  0.13, 0, 0 ];

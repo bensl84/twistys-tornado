@@ -35,7 +35,7 @@ function openBook({ pages, unlocked, selected, onSelect, onClose }) {
   let chosenWorld;
 
   const pageButtons = pages.map((page, index) => {
-    const locked = index < pages.length - 1 && index > unlocked;
+    const locked = index < pages.length - 1 && index > unlocked && index !== Discoveries.beach;
     const label = button('');
     const icon = node('span', 'book-world-icon', locked ? '🔒' : page.icon);
     icon.setAttribute('aria-hidden', 'true');
@@ -48,7 +48,7 @@ function openBook({ pages, unlocked, selected, onSelect, onClose }) {
 
   function showPage(index) {
     const page = pages[index];
-    const locked = index < pages.length - 1 && index > unlocked;
+    const locked = index < pages.length - 1 && index > unlocked && index !== Discoveries.beach;
     const worldName = node('h3', 'book-world-name', page.name);
     worldName.id = 'book-world-name';
     content.replaceChildren(worldName);

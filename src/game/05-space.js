@@ -36,8 +36,8 @@ function generateSpace(seed) {
 }
 
 // Which discovery world a trip lands in: none on the first visit, then one theme per trip, then all of them mixed.
-function themeForLoop(loop) { const order = TUNING.THEME_ORDER; return loop <= 0 ? null : loop <= order.length ? order[loop - 1] : 'all'; }
-function themeInfo(theme) { return theme === 'all' ? TUNING.THEME_MIX : TUNING.THEMES[theme] || null; }
+function themeForLoop(loop) { const order = TUNING.THEME_ORDER; return loop === order.length+2 ? 'beach' : loop <= 0 ? null : loop <= order.length ? order[loop - 1] : 'all'; }
+function themeInfo(theme) { return theme === 'beach' ? BEACH_INFO : theme === 'all' ? TUNING.THEME_MIX : TUNING.THEMES[theme] || null; }
 function themeScatter(theme) {
   if (!theme) return [];
   const list = theme === 'all' ? TUNING.THEME_ORDER : TUNING.THEMES[theme] ? [theme] : [];

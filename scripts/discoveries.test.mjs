@@ -23,17 +23,17 @@ test('collections are separate by world and only count meaningful changes', () =
   assert.equal(D.collect(state, 6, 'giraffe'), true);
   assert.equal(D.collect(state, 8, 'leaf'), false);
   assert.equal(D.collect(state, 7, 'leaf'), false);
-  assert.equal(D.collect(state, 7, 'moon'), true);
+  assert.equal(D.collect(state, D.space, 'moon'), true);
   const saved = D.create(JSON.stringify(state));
   assert.deepEqual(saved, state);
   assert.equal(D.pages(saved)[1].items.find(item => item.id === 'giraffe').found, true);
   assert.equal(D.goals(saved, 1)[2].done, true);
 });
 
-test('all 24 challenges are reachable and a complete book fits the native 4096 byte bridge', () => {
+test('all 27 challenges are reachable and a complete book fits the native 4096 byte bridge', () => {
   const state = D.create();
   const pages = D.pages(state);
-  assert.equal(pages.length, 8);
+  assert.equal(pages.length, 9);
   for (const [index, page] of pages.entries()) {
     assert.equal(page.challenges.length, 3);
     assert.ok(page.challenges.every(goal => !goal.done && goal.progress === 0));
@@ -58,4 +58,15 @@ test('all 24 challenges are reachable and a complete book fits the native 4096 b
   assert.ok(D.pages(state).every(page => page.challenges.every(goal => goal.done) && page.items.every(item => item.found)));
   assert.ok(Buffer.byteLength(JSON.stringify(state)) <= 4096);
   assert.deepEqual(D.create(JSON.stringify(state)), state);
+});
+
+test('1.2 pages stay intact when a Beach City page is inserted before Space',()=>{
+  const legacy=Array.from({length:8},()=>({}));
+  legacy[0]={leaf:4};legacy[6]={cow:1};legacy[7]={moon:1,g_reddwarf:2,u_spiral:1};
+  const upgraded=D.create(JSON.stringify(legacy));
+  assert.deepEqual({...upgraded[D.space]},legacy[7]);
+  assert.deepEqual({...upgraded[0]},legacy[0]);
+  assert.deepEqual({...upgraded[6]},legacy[6]);
+  assert.equal(D.collect(upgraded,D.beach,'wheel'),true);
+  assert.deepEqual(D.create(JSON.stringify(upgraded)),upgraded);
 });

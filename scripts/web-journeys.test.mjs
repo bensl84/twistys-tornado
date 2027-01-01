@@ -245,7 +245,9 @@ test('Short and Long finish all four stages and the finale within 15 minutes eve
       const results = page.getByRole('dialog', { name: title });
       await results.waitFor({ state: 'visible' });
       assert.equal(await results.getByText('Level times · ' + mode).isVisible(), true);
-      assert.equal(await results.getByRole('link', { name: /App Store/ }).getAttribute('href'), store);
+      const download = results.getByRole('link', { name: /App Store/ });
+      assert.equal(await download.getAttribute('href'), store);
+      assert.equal(await download.getAttribute('target'), null);
       console.info(`${mode}: ${run.elapsed} seconds from start through results at one frame per second near each deadline`);
       await results.getByRole('button', { name: 'Back to start' }).click();
     }
@@ -262,7 +264,7 @@ test('the App Store link works by touch without starting a run or displacing pla
   try {
     const context = await browser.newContext({ hasTouch: true, isMobile: true, reducedMotion: 'reduce', deviceScaleFactor: 1 });
     const visits = [];
-    // No external requests leave this test, including the new tab on explicit activation.
+    // Catch all outbound traffic, including a link activated with a real touch.
     await context.route(/^https?:/, async route => {
       visits.push([route.request().url(), route.request().headers().referer]);
       await route.fulfill({ contentType: 'text/plain', body: 'App Store test destination' });
@@ -271,6 +273,7 @@ test('the App Store link works by touch without starting a run or displacing pla
     await page.goto(url);
     const link = page.getByRole('link', { name: /App Store/ });
     assert.equal(await link.getAttribute('href'), store);
+    assert.equal(await link.getAttribute('target'), null);
     assert.equal(await link.getAttribute('rel'), 'noopener noreferrer');
     assert.equal(await page.locator('.phone-code').isVisible(), false);
     for (const [width, height] of [[320, 568], [568, 320], [320, 391], [375, 667], [585, 586]]) {
@@ -296,10 +299,25 @@ test('the App Store link works by touch without starting a run or displacing pla
       assert.equal(collisions, false, 'no overlapping start controls at ' + width + '×' + height);
     }
     assert.deepEqual(visits, []);
-    const [tab] = await Promise.all([context.waitForEvent('page'), link.locator('img').tap()]);
-    await tab.waitForLoadState();
+    // If navigation is cancelled, the tap must leave the player on the menu.
+    await link.evaluate(el => el.addEventListener('click', event => event.preventDefault(), { once: true }));
+    await link.locator('small').tap();
+    assert.deepEqual(visits, []);
+    assert.equal(await page.evaluate(() => window.__app.running), false);
+    // Some embedded browsers ignore requests to open a second window.
+    await page.locator('button[data-timer=quick]').tap();
+    await page.locator('#mute').tap();
+    assert.equal(await page.evaluate(() => window.__app.running), false);
+    const saved = await page.evaluate(() => Object.entries(localStorage).sort());
+    await Promise.all([page.waitForURL(store, { timeout: 10_000 }), link.locator('img').tap()]);
+    assert.equal(context.pages().length, 1);
     assert.deepEqual(visits, [[store, undefined]]);
-    await tab.close();
+    await page.goBack();
+    await link.waitFor();
+    assert.equal(page.url(), url);
+    assert.deepEqual(await page.evaluate(() => Object.entries(localStorage).sort()), saved);
+    assert.equal(await page.locator('button[data-timer=quick]').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('#mute').getAttribute('aria-pressed'), 'true');
     assert.equal(await page.evaluate(() => window.__app.running), false);
     await page.locator('button[data-color=teal]').tap();
     await page.getByRole('button', { name: 'Pause game' }).waitFor();
@@ -321,6 +339,7 @@ test('graphics and script failures still leave a direct App Store link', { timeo
       const link = page.getByRole('link', { name: /App Store/ });
       await link.waitFor({ timeout: 10_000 });
       assert.equal(await link.getAttribute('href'), store);
+      assert.equal(await link.getAttribute('target'), null);
       assert.equal(await page.locator('#start').isVisible(), false);
       await page.close();
     }

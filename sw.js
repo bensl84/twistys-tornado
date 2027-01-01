@@ -1,6 +1,6 @@
 // Twister — service worker (offline cache for the home-screen app)
 // DEPLOY RULE: bump BUILD and the web twisty-build meta tag together on every deploy.
-const BUILD = '2027-01-01-twisty-v26-icon';
+const BUILD = '2027-01-01-twisty-v27-link';
 const CACHE = 'twisty-' + BUILD;
 const ASSETS = ['./', './index.html', './metrics-config.js', './metrics-client.js', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 

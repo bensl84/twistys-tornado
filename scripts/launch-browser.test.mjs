@@ -693,3 +693,83 @@ test('Farm gives a reachable growth step before the car and celebrates a real ca
     assert.ok(growthBeforeFourthLeaf,'the growth arrow appeared with the original leaf count still visible');
   }finally{await browser.close();await rm(dir,{recursive:true,force:true});}
 });
+
+// Measure actual touch targets and text with the saved names that take the most space.
+function measureStart(insets) {
+  const $=s=>document.querySelector(s);
+  const size=s=>parseFloat(getComputedStyle($(s)).fontSize);
+  const controls=[...document.querySelectorAll('#start button,#mute')].filter(b=>b.offsetWidth);
+  const errors=[], boxes=[];
+  for(const el of [...controls,$('.game-title'),$('.start-instruction'),$('#timer-summary')]){
+    const name=el.id||el.dataset.timer||el.dataset.color||el.className;
+    const {left,top,right,bottom,width,height}=el.getBoundingClientRect();
+    if(left<insets.left-.5 || right>innerWidth-insets.right+.5 || top<insets.top-.5 || bottom>innerHeight-insets.bottom+.5)
+      errors.push(name+' outside safe area');
+    if(controls.includes(el)){
+      if(Math.min(width,height)<43.99)errors.push(name+' under 44px');
+      if(!el.contains(document.elementFromPoint(left+width/2,top+height/2)))errors.push(name+' blocked');
+    }
+    for(const other of boxes)if(left<other.right-.5&&right>other.left+.5&&top<other.bottom-.5&&bottom>other.top+.5)
+      errors.push(name+' overlaps '+other.name);
+    boxes.push({name,left,top,right,bottom,width,height});
+    const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
+    while(walker.nextNode()){
+      const text=walker.currentNode;
+      if(!text.textContent.trim()||text.parentElement.closest('svg'))continue;
+      const range=new Range();range.selectNodeContents(text);
+      for(const r of range.getClientRects())if(r.left<left-1||r.right>right+1||r.top<top-1||r.bottom>bottom+1)
+        errors.push(name+' clips '+text.textContent.trim());
+    }
+  }
+  return {errors,boxes,root:size('html'),timer:size('[data-timer=normal]'),rush:size('#rush-pick'),
+    world:size('#world-choice'),skin:size('#skins-open'),caption:size('.book-caption'),
+    title:$('#world-choice').innerText,selection:$('#skins-open').innerText,controls:controls.length};
+}
+
+test('start menu keeps timers, saved worlds and skins readable inside phone safe areas', {timeout:120000}, async()=>{
+  const browser=await chromium.launch(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{args:['--enable-unsafe-swiftshader']});
+  const dir=await mkdtemp(join(tmpdir(),'twisty-readable-'));
+  try{
+    const packaged=join(dir,'index.html');await writeFile(packaged,build('ios'));
+    for(const [width,height,edge,top,bottom,minTimer,minBook,skin] of [
+      [320,568,0,0,0,14,14,'Electric'],[375,667,0,20,0,14,14,'Galaxy'],
+      [480,320,0,0,0,14,14,'Electric'],[568,320,0,0,0,16,14,'Electric'],
+      [667,375,44,0,21,16,15,'Galaxy'],[844,390,47,0,21,16,15,'Electric'],
+      [768,1024,0,24,20,16,15,'Galaxy']
+    ]){
+      const p=await browser.newPage({viewport:{width,height},isMobile:true,hasTouch:true,offline:true,reducedMotion:'reduce'});
+      const insets={left:edge,right:edge,top,bottom};
+      const client=await p.context().newCDPSession(p);
+      await client.send('Emulation.setSafeAreaInsetsOverride',{insets});
+      await p.addInitScript(frameClock,true);
+      await p.goto(pathToFileURL(packaged).href);
+      const check=async saved=>{
+        const r=await p.evaluate(measureStart,insets);
+        assert.deepEqual(r.errors,[],width+' '+JSON.stringify(r));
+        assert.equal(r.controls,14);
+        assert.ok(r.timer>=minTimer&&r.rush>=minTimer&&r.world>=minBook&&r.skin>=minBook&&r.caption>=12);
+        assert.ok(r.title.includes(saved?'Everything Town':'Farm city'));
+        assert.ok(r.selection.includes(saved?skin:'Skins'));
+        if(process.env.LAUNCH_SHOTS)await p.screenshot({path:join(process.env.LAUNCH_SHOTS,width+'-menu-'+(saved?'saved':'initial')+'.jpg'),quality:94});
+      };
+      await check(false);
+      await p.evaluate(selected=>{
+        localStorage.setItem('twisty-loop-v1','6');
+        localStorage.setItem('twisty-skins-v1',JSON.stringify({selected,combo:25,planets:100}));
+      },skin);
+      await p.reload();
+      for(const mode of ['quick','long','normal']){
+        const choice=p.locator('[data-timer='+mode+']');
+        await choice.tap({force:true});
+        assert.equal(await choice.getAttribute('aria-pressed'),'true');
+      }
+      await p.locator('#rush-pick').focus();await p.keyboard.press('Space');
+      assert.equal(await p.locator('#rush-pick').getAttribute('aria-pressed'),'true');
+      assert.equal(await p.evaluate(()=>__app.running),false);
+      await check(true);
+      await p.locator('#play-beach').tap({force:true});
+      assert.deepEqual(await p.evaluate(()=>[__app.G.theme,!!__app.G.rush]),['beach',true]);
+      await p.close();
+    }
+  }finally{await browser.close();await rm(dir,{recursive:true,force:true});}
+});

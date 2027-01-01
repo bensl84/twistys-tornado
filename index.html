@@ -50,7 +50,7 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
 <head>
 <meta charset="utf-8">
 <title>Twisty’s Tornado</title>
-<meta name="twisty-build" content="2027-01-01-twisty-v41-shore">
+<meta name="twisty-build" content="2027-01-01-twisty-v42-sand">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-itunes-app" content="app-id=6838067563">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -4946,7 +4946,9 @@ function createShoreGuide(learned, remember, announce) {
     const holding=g.finger.down && g.finger.shoreAt;
     const moving=g.finger.down && g.lastInputTick>=0 && (g.tick-g.lastInputTick)*DT<.35;
     if (moving || holding) lastMove=g.levelT;
-    if (!g.wet || pickup || g.levelT-lastMove>2) {
+    // A catch on the way home is not landfall. Only sustain a cue
+    // already on screen, and only while the return hold is armed.
+    if (!g.wet || (pickup && !(showing && holding)) || g.levelT-lastMove>2) {
       searching=0;
       showing=false;
       return '';
@@ -4955,10 +4957,10 @@ function createShoreGuide(learned, remember, announce) {
       searching+=dt;
       if (searching>=8.5) {
         reminded=showing=true;
-        announce('Lift your finger, then hold near the bottom center to return to the beach.');
+        announce('Lift your finger, then hold near the bottom center until you reach sand.');
       }
     }
-    return showing ? '↓ Lift, then hold at bottom center' : '';
+    return showing ? '↓ Lift, then hold at bottom center until you reach sand' : '';
   }
   function hint(g) {
     if (g!==game) { reset(); game=g; }

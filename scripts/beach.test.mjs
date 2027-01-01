@@ -208,3 +208,21 @@ test('learned Beach cue needs active dry steering, defers to pickups and never i
   assert.equal(frames(700),'');
   assert.equal(spoken.length,1);assert.deepEqual(saves,[]);
 });
+
+test('a pickup during an armed Beach return keeps the hold cue visible until sand, with one announcement',()=>{
+  const {g,frames,spoken,saves}=beachHints(true);
+  g.wet=true;
+  const cue=frames(540);
+  assert.match(cue,/Lift.*hold.*bottom center.*until.*sand/);
+  assert.equal(frames(30,'lift'),cue);
+  assert.equal(frames(36,'home'),cue);
+  g.absorbing.push({});
+  assert.equal(frames(36,'home'),cue);
+  g.absorbing.pop();g.hits++;
+  assert.equal(frames(180,'home'),cue);
+  g.wet=false;g.waveNumber++;
+  assert.equal(frames(1,'home'),'');
+  assert.equal(spoken.length,1);
+  assert.match(spoken[0],/bottom center until you reach sand/);
+  assert.deepEqual(saves,[]);
+});

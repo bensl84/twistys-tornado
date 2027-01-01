@@ -141,3 +141,86 @@ test('a casual Farm sweep visibly grows from scraps and reaches F1 before clock 
     assert.ok(g.power>=T.TIER_THRESHOLDS[0]);
   }
 });
+
+test('a sustained F1 sweep can reach one growing pickup, never dust or a car',()=>{
+  function yard(theme=null) {
+    const g=game.createGame(31693,'town','teal','normal',theme);
+    g.power=1.15;g.tier=2;g.lastInputTick=0;
+    g.finger={down:true,x:g.pos.x+200,z:g.pos.z};
+    const objects=['leaf','chair','chair','car'].map(id=>{
+      const o=g.objs.find(o=>o.type.id===id && !o.used);
+      o.used=true;return o;
+    });
+    g.nearby=(x,z,range,out)=>{
+      out.length=0;
+      for(const [i,o] of objects.entries()){
+        if(!o.state){o.x=x;o.z=z+(i===0?3:4.75);}
+        out.push(o);
+      }
+      return out;
+    };
+    return {g,objects};
+  }
+  const {g,objects}=yard();
+  run(g,1.5);
+  assert.equal(g.hits,0);
+  assert.ok(g.farmSweep>1.25);
+  g.finger.down=false;
+  run(g,1);
+  assert.equal(g.farmSweep,0);
+  assert.equal(g.power,1.15);
+  assert.ok(objects.every(o=>!o.state));
+  g.finger.down=true;
+  run(g,2.9);
+  assert.equal(g.hits,1);
+  assert.ok(g.power>1.15);
+  assert.equal(objects.filter(o=>o.state===2 && o.type.id==='chair').length,1);
+  assert.equal(objects[0].state,0);
+  assert.equal(objects[3].state,0);
+  const idle=yard(),still=yard(),other=yard('animals'),rush=yard();
+  idle.g.lastInputTick=-1;
+  still.g.finger.x=still.g.pos.x;
+  game.beginRush(rush.g,20270101);
+  for(const row of [idle,still,other,rush]) {
+    run(row.g,5);
+    assert.equal(row.g.farmSweep,0);
+    assert.equal(row.g.hits,0);
+    assert.ok(row.objects.every(o=>!o.state));
+  }
+});
+
+test('Farm guidance keeps a reachable target until a liftable car takes priority',()=>{
+  const select=vm.runInNewContext(readFileSync(new URL('../src/game/farm-guide.js',import.meta.url),'utf8')+'\nfarmTarget;', {TUNING:T});
+  const g=game.createGame(19271,'town','teal','normal',null);
+  const o=(id,size,d)=>({type:{id},size,x:g.pos.x+d,z:g.pos.z,state:0});
+  const leaf=o('leaf',.4,2),chair=o('chair',1,9),other=o('chair',1.05,10);
+  const car=o('car',4.25,26),big=o('car',4.8,6),table=o('table',2.7,8);
+  g.nearby=(x,z,r,out)=>out.push(leaf,chair,other,car,big,table);
+  const pick=target=>select(g,{id:'car'},target,[]);
+  g.lastInputTick=1;
+  assert.equal(pick(),null);
+  g.tier=2;g.power=1.15;
+  assert.equal(pick(),chair);
+  // A leaf counts for the collection even when it no longer grows the funnel.
+  assert.equal(select(g,{id:'leaf'},null,[]),chair);
+  assert.equal(pick(other),other);
+  other.state=1;
+  assert.equal(pick(other),chair);
+  g.tier=3;g.power=3;
+  assert.equal(pick(chair),table);
+  g.power=4.25;
+  assert.equal(pick(table),car);
+  g.absorbing.push(car);car.state=1;
+  assert.equal(pick(car),null);
+  g.absorbing.length=0;car.state=2;
+  assert.equal(pick(car),table);
+  table.z+=150;
+  assert.equal(pick(table),null);
+  g.power=5;
+  assert.equal(pick(),big);
+  g.levelT=80;
+  assert.equal(pick(big),null);
+  g.levelT=20;
+  for(const changed of [{rush:{}},{theme:'animals'},{theme:'beach'},{stage:'solar'},{superSized:true},{lastInputTick:-1}])
+    assert.equal(select({...g,...changed},{id:'car'},big,[]),null);
+});

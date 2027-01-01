@@ -28,7 +28,7 @@ function createGame(seed, stageId, colorId, timerMode, theme) {
     objs: ST.generate(seed, stageId === 'town' ? theme : null),
     wet:false, water:0, soak:0, flood:0, sweeps:0, waveRadius:0, waveNumber:0, waveCaught:0,
     power: ST.startPower(), tier: 1,
-    farmScraps: 0, farmSearch: 0, farmGust: false,
+    farmScraps: 0, farmSearch: 0, farmGust: false, farmSweep: 0,
     pos: { x: sp[0], z: sp[1] }, vel: { x: 0, z: 0 }, acc: { x: 0, z: 0 }, heading: 0, speed: 0,
     finger: { down: false, x: 0, z: 0 },       // ground-plane target
     intent: { x: 0, z: 0 },                    // unit vector toward the finger (drives the funnel tilt)
@@ -120,6 +120,19 @@ const FARM_SCRAPS = 5;
 function farmOpening(G) {
   return G.stage==='town' && !G.theme && !G.rush && G.tier===1 && !G.superSized && !G.timedOut && !G.won;
 }
+// In the gap between scraps and cars, a long empty sweep can pick up
+// one piece of nearby furniture. Never extend to dust, vehicles or the goal.
+function farmSweepReach(G,dt) {
+  if (!G.finger.down || G.lastInputTick<0 || G.stage!=='town' || G.theme || G.rush ||
+      G.tier<2 || G.power>=G.stageDef.byId.car.size*(1-TUNING.SIZE_JITTER) ||
+      G.superSized || G.timedOut || G.won || G.absorbing.length) {
+    G.farmSweep=0;
+    return 0;
+  }
+  if (G.speed<=TUNING.IDLE_SPEED) return 0;
+  G.farmSweep=Math.min(2.5,G.farmSweep+dt);
+  return clamp((G.farmSweep-1.25)*4,0,5);
+}
 function stepGame(G, clockSeconds = DT) {
   G.tick++;
   const T = TUNING;
@@ -200,8 +213,9 @@ function stepGame(G, clockSeconds = DT) {
   if (searching) G.farmSearch += dt;
   if (searching && G.farmSearch>1.75) G.farmGust=true;
   const reach = searching && G.farmGust ? clamp((G.farmSearch-1)*2,0,5) : 0;
+  const sweep = farmSweepReach(G,dt);
   const pullR = fr * T.PULL_RADIUS, rattleR = fr * T.RATTLE_RADIUS, blockR = fr * T.BLOCK_RADIUS;
-  const search = Math.max(pullR + reach, rattleR, blockR, G.waveRadius) + 10;
+  const search = Math.max(pullR + reach + sweep, rattleR, blockR, G.waveRadius) + 10;
   G.nearby(G.pos.x, G.pos.z, search, _near);
   let blocked = false;
   if (G.squeeze > 0) G.squeeze -= dt;
@@ -213,6 +227,7 @@ function stepGame(G, clockSeconds = DT) {
     if (o.size <= G.power) {
       if (farmOpening(G) && G.lastInputTick<0) continue;
       if (d < pullR + o.foot || (reach && !G.absorbing.length && d < pullR + reach + o.foot)) beginAbsorb(G, o, d);
+      else if (sweep && !G.absorbing.length && o.size>=G.power*T.DUST_FRAC && d < pullR + sweep + o.foot) beginAbsorb(G,o,d);
       else if (G.sweeps && d < G.waveRadius + o.foot && o.z >= shoreline(o.x) && o!==G.goalRef) {
         G.sweeps--;
         G.waveCaught++;
@@ -295,6 +310,7 @@ function stepSwallow(G, dt) {
 
 function beginAbsorb(G, o, d) {
   if (o === G.goalRef && blackHoleWins(G)) { startSwallow(G); return; }
+  G.farmSweep=0;
   if (farmOpening(G) && G.lastInputTick>=0 && !o.assisted) {
     G.farmSearch=0;
     o.farmScrap=true;

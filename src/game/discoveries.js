@@ -161,5 +161,5 @@ const Discoveries = (() => {
       })),
     }));
   }
-  return { create, collect, pages, goals, beach, space, worlds };
+  return { create, collect, pages, goals, beach, space, worlds, itemName: id => labels[id][0] };
 })();

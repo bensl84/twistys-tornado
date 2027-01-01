@@ -572,3 +572,124 @@ test('offline Rush pass and play uses earned scores, an identical layout and fre
     }
   }finally{await browser.close();await rm(dir,{recursive:true,force:true});}
 });
+
+// Steering uses the visible arrow, rounded to the eight spoken directions.
+// Inspect world state only to reject impossible instructions or assisted results.
+function playFarm() {
+  const el=id=>document.getElementById(id), canvas=el('c'), guide=el('farm-guide');
+  let down=false, heading=0, next=0, t=0;
+  const seen=new Set(),events=[];
+  new MutationObserver(()=>{
+    const text=el('farm-status').textContent;
+    if(text)events.push(text);
+  }).observe(el('farm-status'),{childList:true});
+  window.farmEvents=events;
+  window.earlyGrowth='';
+  window.releaseFarm=()=>{
+    canvas.dispatchEvent(new TouchEvent('touchend',{touches:[],bubbles:true,cancelable:true}));
+    down=false;
+  };
+  window.farmStep=()=>{
+    for(let i=0;i<40;i++) {
+      const quest=el('hud-quest').textContent, g=__app.G;
+      if(g.superSized || t>=80) return 'late';
+      if(el('toast').textContent.startsWith('Car caught!'))return 'caught';
+      const aiming=!guide.hidden;
+      if(quest.startsWith('Catch a car') && (!aiming || el('farm-name').textContent!=='Car' ||
+        !g.objs.some(o=>o.type.id==='car' && !o.state && o.size<=g.power))) throw Error('impossible instruction');
+      let x=innerWidth*(.5+.34*Math.sin(1.93*t+1)), y=innerHeight*(.52+.31*Math.sin(1.24*t+.9));
+      if(aiming){
+        if(!el('pickup-hint').classList.contains('hidden') || !el('goal-arrow').classList.contains('hidden') ||
+           !el('planet-guide').hidden || !el('countdown').classList.contains('hidden'))throw Error('competing hints');
+        const b=guide.getBoundingClientRect();
+        if(b.left<63 || b.right>innerWidth-63 || b.bottom>innerHeight)throw Error('obstructed guidance');
+        const stage=el('farm-name').textContent==='Car'?'car':el('farm-action').textContent==='DRAG TO GROW'?'grow':'chair';
+        if(quest.startsWith('Leaves ')){
+          if(!/^Leaves [0-3]\/4$/.test(quest) || stage!=='grow' || el('farm-name').textContent==='Leaf')
+            throw Error('leaf progress or next growth step missing');
+          if(!earlyGrowth)window.earlyGrowth=quest;
+        }
+        if(!seen.has(stage)){seen.add(stage);return stage;}
+        if(t>=next) {
+          const m=new DOMMatrixReadOnly(getComputedStyle(el('farm-bearing')).transform);
+          heading=Math.round(Math.atan2(m.b,m.a)*4/Math.PI)*Math.PI/4;
+          next=t+.75;
+        }
+        const length=Math.min(innerWidth*.39,innerHeight*.27);
+        x=innerWidth*.5+Math.sin(heading)*length;y=innerHeight*.66-Math.cos(heading)*length;
+      }else next=t;
+      if(t>=.45){
+        const p=new Touch({target:canvas,identifier:7,clientX:x,clientY:y}),touches=[p];
+        canvas.dispatchEvent(new TouchEvent(down?'touchmove':'touchstart',{bubbles:true,cancelable:true,touches,changedTouches:touches}));
+        down=true;
+      }
+      step();t+=.05;
+    }
+    return 'running';
+  };
+}
+
+test('Farm gives a reachable growth step before the car and celebrates a real catch offline', {timeout:160000}, async()=>{
+  const browser=await chromium.launch(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{args:['--enable-unsafe-swiftshader']});
+  const dir=await mkdtemp(join(tmpdir(),'twisty-farm-'));
+  try{
+    const packaged=join(dir,'index.html');await writeFile(packaged,build('ios'));
+    let growthBeforeFourthLeaf=false;
+    for(const [width,height,ios] of [[320,568,false],[844,390,true],[1024,1366,false]]){
+      const p=await browser.newPage({isMobile:true,hasTouch:true,offline:true,reducedMotion:'reduce',viewport:{width,height}});
+      const errors=[];
+      p.on('pageerror',e=>errors.push(e.message));
+      p.on('request',r=>{if(!r.url().startsWith('file:'))errors.push(r.url());});
+      await p.addInitScript(frameClock,ios);
+      await p.addInitScript(()=>{Date.now=()=>1700000007013;});
+      await p.goto(ios?pathToFileURL(packaged).href:new URL('../index.html',import.meta.url).href);
+      const tap=s=>p.locator(s).tap({force:true,timeout:5000});
+      const shot=async name=>{if(process.env.LAUNCH_SHOTS)await p.screenshot({path:join(process.env.LAUNCH_SHOTS,width+'-farm-'+name+'.jpg'),quality:94});};
+      await tap('[data-color=teal]');
+      await p.evaluate(playFarm);
+      const steps=[];
+      for(let i=0;i<50;i++){
+        const phase=await p.evaluate(()=>farmStep());
+        if(phase==='running')continue;
+        steps.push(phase);
+        await shot(phase);
+        if(phase==='caught'||phase==='late')break;
+        if(phase==='grow'){
+          await tap(ios?'#ios-pause':'#web-pause');
+          assert.ok(await p.locator('#farm-guide').isHidden());
+          if(ios)await p.evaluate(()=>twistyHost.setPaused(false));else await tap('#resume-game');
+          await p.evaluate(()=>{releaseFarm();step();});
+        }
+      }
+      const result=await p.evaluate(()=>({
+        events:farmEvents,earlyGrowth,elapsed:__app.G.levelT,superSized:__app.G.superSized,
+        car:JSON.parse(localStorage.getItem('twisty-book-v1'))[0].car
+      }));
+      growthBeforeFourthLeaf ||= !!result.earlyGrowth;
+      console.log(width,'Farm',JSON.stringify({steps,...result}));
+      assert.ok(steps.includes('grow') && steps.includes('car'));
+      assert.equal(steps.at(-1),'caught');
+      assert.ok(result.events.length>0 && result.events.length<=3);
+      assert.ok(result.elapsed<80 && !result.superSized && result.car===1);
+      assert.ok(await p.locator('#farm-guide').isHidden());
+      await p.reload();
+      await tap('[data-color=teal]');
+      await p.evaluate(()=>step());
+      assert.doesNotMatch(await p.locator('#hud-quest').innerText(),/Catch a car/);
+      assert.ok(await p.locator('#farm-guide').isHidden());
+      // A returning player with the first two challenges saved starts tiny again.
+      await p.evaluate(()=>localStorage.setItem('twisty-book-v1','[{"leaf":4,"chair":2}]'));
+      await p.reload();
+      await tap('[data-color=teal]');
+      await p.evaluate(()=>step());
+      assert.match(await p.locator('#hud-quest').innerText(),/Car 0\/1 · Grow first/);
+      await p.evaluate(()=>step(1,81000));
+      assert.ok(await p.locator('#countdown').isVisible());
+      assert.ok(await p.locator('#farm-guide').isHidden());
+      assert.doesNotMatch(await p.locator('#hud-quest').innerText(),/Catch a car/);
+      assert.deepEqual(errors,[]);
+      await p.close();
+    }
+    assert.ok(growthBeforeFourthLeaf,'the growth arrow appeared with the original leaf count still visible');
+  }finally{await browser.close();await rm(dir,{recursive:true,force:true});}
+});

@@ -53,7 +53,7 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
 <!--#ios-->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:">
 <!--#end-->
-<meta name="twisty-build" content="2027-01-01-twisty-v38-pass">
+<meta name="twisty-build" content="2027-01-01-twisty-v39-farm">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <!--#web-->
 <meta name="apple-itunes-app" content="app-id=6838067563">
@@ -195,6 +195,12 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
 <div id="toast" class="hidden" aria-live="polite"></div>
 <span id="shore-status" role="status" aria-live="polite" aria-atomic="true"></span>
 <span id="planet-status" role="status" aria-live="polite" aria-atomic="true"></span>
+<span id="farm-status" role="status" aria-live="polite" aria-atomic="true"></span>
+<div id="farm-marker" hidden aria-hidden="true"></div>
+<div id="farm-guide" role="img" hidden>
+  <svg id="farm-bearing" aria-hidden="true" viewBox="0 0 36 36"><path d="M18 4 30 29 18 23 6 29Z" fill="#0e2850"/></svg>
+  <span><small id="farm-action"></small><b id="farm-name"></b></span>
+</div>
 <div id="planet-marker" hidden aria-hidden="true"></div>
 <div id="planet-guide" role="img" hidden>
   <svg id="planet-bearing" aria-hidden="true" viewBox="0 0 36 36"><path d="M18 4 30 29 18 23 6 29Z" fill="#0e2850"/></svg>
@@ -251,6 +257,7 @@ const TornadoGame = (() => {
 //#include game/rush.js
 //#include game/skins.js
 //#include game/shore-guide.js
+//#include game/farm-guide.js
 //#include game/planet-guide.js
 //#include game/11-app.js
 return { boot, beginRush, rushDay, TUNING, TYPES, GRAPHICS, makeGeometryBuilders, roundedBoxGeometry, generateWorld, createGame, stepGame, screenToGround, createRunStats, advanceRunTime, summarizeRun, formatDuration, formatPercent, finishAbsorb, checkTierUps, startSuperSize, timeUp, themeForLoop, themeInfo, themeScatter };

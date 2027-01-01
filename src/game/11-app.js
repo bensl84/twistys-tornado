@@ -12,6 +12,7 @@ function boot() {
 
   const app = { G: null, R: null, audio: createAudio(), running: false, simMode: false, contextLost: false, raf: 0, acc: 0, last: 0 };
   const planets = createPlanetGuide(THREE);
+  const farm = createFarmGuide(THREE);
   const cam = { x: 0, y: 0, z: 0, pitch: 0, fov: TUNING.FOV, aspect: 1 };
   const groundPt = { x: 0, z: 0 };
   function camState() { const G = app.G; cam.x = G.camPos.x; cam.y = G.camPos.y; cam.z = G.camPos.z; cam.pitch = G.camPitch; cam.fov = TUNING.FOV + G.fovPunch; cam.aspect = app.R.width / app.R.height; return cam; }
@@ -29,6 +30,7 @@ function boot() {
     if (!app.G) return;
     app.G.finger.down = false;
     app.G.finger.shoreAt = 0;
+    app.G.farmSweep = 0;
   }
 
   function newGame(seed, opts, stageId) {
@@ -60,6 +62,7 @@ function boot() {
     app.G.listeners.push(e => app.audio.onEvent(e, app.G));
     app.G.listeners.push(e => { if (e.kind === 'win' && !app.simMode) recordLevel(app.G, e); });
     app.G.listeners.push(e => { if (!app.simMode && !(app.finale && app.finale.reborn)) window.TwistyMetrics?.gameEvent(e,app.G); });
+    farm.reset();
     if (!app.simMode) watchDiscoveries(app.G);
     clearPickupGuide();
     app.sweepHintAt = 0;
@@ -73,7 +76,7 @@ function boot() {
         if (e.kind === 'supersize') clearPickupGuide();
         if (e.kind === 'tierup' && e.tier===2 && !town.rush && !town.superSized && town.lastInputTick>=0) {
           clearPickupGuide();
-          showToast('F1 tornado! Try the chairs');
+          showToast('F1 tornado!');
           app.audio.chime();
         }
         if ((e.kind === 'absorb' || (town.rush && e.kind === 'dust')) && app.starterPickup && town.lastInputTick >= 0) {
@@ -176,11 +179,13 @@ function boot() {
   function watchDiscoveries(game) {
     const town = game.stage === 'town';
     const page = town ? app.loop : Discoveries.space;
+    const classicFarm = town && page===0 && !game.rush && !game.theme;
     planets.start(game,book[Discoveries.space]);
     if (town) { runFinds = 0; app.steeredTown = false; app.firstPlanet = null; }
     function showGoal() {
       const goals = Discoveries.goals(book, page);
       const goal = goals.find(g => !g.done && game.stageDef.byId[g.id]);
+      if (classicFarm && farm.track(goal)) return;
       if(town && !goal) { readout('hud-quest',nextGoal(book,page)); return; }
       const complete = goals.every(g => g.done) ? '✓ Challenges complete' : '✓ Level challenge complete';
       readout('hud-quest', goal ? goal.label + ' · ' + goal.progress + '/' + goal.target : complete);
@@ -190,6 +195,7 @@ function boot() {
       if (app.simMode || !app.running || app.resultsOpen || app.finale || game.lastInputTick < 0) return;
       if (event.kind === 'rushBonus') { showToast('Daily goal! +8 seconds'); app.audio.chime(); }
       if (event.kind !== 'absorb' && event.kind !== 'dust') return;
+      if (classicFarm && event.kind==='absorb') farm.grew(game);
       const id = game.objs[event.id].type.id;
       if (game.timedOut && id === game.goalId) return;
       if (town) app.steeredTown = true;
@@ -207,7 +213,11 @@ function boot() {
       if (earned) {
         if(game.theme!=='beach') window.TwistyMetrics?.challenge(earned.id,game.stage,game.tier);
         const stars=Discoveries.goals(book,page).filter(g=>g.done).length;
-        showToast(stars===3?'★★★ All goals complete!':'★ '+stars+'/3 · '+earned.label);
+        if (classicFarm && !game.superSized) {
+          const reward={leaf:'Leaves collected!',chair:'Chairs lifted!',car:'Car caught!'};
+          showToast(reward[id]+' · '+stars+'/3 ★');
+        }
+        else showToast(stars===3?'★★★ All goals complete!':'★ '+stars+'/3 · '+earned.label);
         app.audio.chime();
       }
     });
@@ -683,6 +693,7 @@ function boot() {
 //#end
   function syncPause() {
     planets.hide();
+    farm.hide();
     window.TwistyMetrics?.checkpoint();
     app.last = performance.now();
     app.acc = 0;
@@ -749,6 +760,7 @@ function boot() {
     app.R.render();
     updateRunHud();
     updatePickupGuide();
+    if (!app.resultsOpen && !app.finale) farm.update(Gn,app.R,readout);
     if (Gn.stage === 'solar' && !app.arriving && !app.finale && !app.resultsOpen) planets.update(Gn,app.R);
   }
   function startLive(restart=false, day=app.rushing ? rushDay() : null) {

@@ -79,7 +79,8 @@ Every trip through the black hole lands in a town with one new kind of thing mix
 - `package.json` / `package-lock.json` — pins Playwright 1.56.1 for the browser tests and `sim.mjs`.
 - `.github/workflows/ci.yml` — on every pull request and push to `main`: build check, unit tests, truth audit, context-loss browser test and the logic gates.
 - `sim.mjs` — Playwright runner for deterministic offline simulation and acceptance gates.
-- `sw.js` — cache-first service worker. This branch's cache build is `2026-12-14-twisty-v24-meadow`.
+- `sw.js` — cache-first service worker. This branch's web cache build is `2027-01-01-twisty-v25-store`. The two page URLs must match that build before installation. Updates wait for all open game tabs to close so a download cannot interrupt a round.
+- `docs/twisty-play.jpg` — web link preview captured from this demo as the black hole grabs Saturn. The browser start and results screens link directly to the free iPhone and iPad game. The desktop QR code encodes the same URL.
 - `manifest.webmanifest` and `icon-*.png` — install metadata and icons, linked from the page head.
 - `docs/screenshot.png` — v9 smoothing reference screenshot, with a fixed close-view camera; unchanged geometry in v10, before the timer HUD.
 - `docs/audit.md` — the last full repository and product audit (v10 baseline).
@@ -139,7 +140,7 @@ npm run build    # node scripts/build.mjs
 npm run check    # fails if index.html is not exactly the src/ build
 ```
 
-The build only concatenates files, so the output is byte-for-byte what the sources say; there is no minifier or bundler. CI rejects a pull request whose `index.html` was edited directly or not rebuilt. The build identifier lives in two places: the `twisty-build` meta tag in `src/page.html` and `BUILD` in `sw.js`.
+The build concatenates files without a minifier or bundler. CI rejects a pull request whose `index.html` was edited directly or not rebuilt. Change the **web** `twisty-build` meta tag in `src/page.html` alongside `BUILD` in `sw.js` for every web deployment. Keep the separate iOS tag fixed when only the website changes.
 
 ## Run locally
 

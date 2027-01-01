@@ -1,17 +1,28 @@
 // Twister — service worker (offline cache for the home-screen app)
-// DEPLOY RULE: bump BUILD on every deploy. The cache name derives from it, so one line forces a clean swap.
-const BUILD = '2026-12-14-twisty-v24-meadow';
+// DEPLOY RULE: bump BUILD and the web twisty-build meta tag together on every deploy.
+const BUILD = '2027-01-01-twisty-v25-store';
 const CACHE = 'twisty-' + BUILD;
 const ASSETS = ['./', './index.html', './metrics-config.js', './metrics-client.js', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  e.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    // The two page URLs and sw.js can reach a browser cache at different times.
+    // Do not retire a working offline build if one page still has yesterday's link.
+    await cache.addAll(ASSETS.map(path => new Request(new URL(path, self.location.href), { cache: 'reload' })));
+    for (const path of ['./', './index.html']) {
+      const page = await cache.match(path);
+      if (!page || !(await page.text()).includes('<meta name="twisty-build" content="' + BUILD + '">')) {
+        await caches.delete(CACHE);
+        throw new Error('Waiting for matching Twisty pages');
+      }
+    }
+    // Keep an existing worker in charge until its last client closes. Forcing
+    // activation now would trigger the previous page's reload during play.
+  })());
 });
 
-// On activate: drop every older 'twisty-' cache (prefix-scoped so other apps on the same github.io origin are
-// untouched) and take control of open pages. A device pinned to the previous build gets this worker on its next
-// launch (the browser re-fetches sw.js and sees a byte change), which swaps the cache; the launch after that
-// serves the new page. Pages built from this version also reload themselves once when a new worker takes over.
+// On activation discard older Twisty caches, then claim the first visit for offline use.
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
@@ -20,9 +31,8 @@ self.addEventListener('activate', e => {
   );
 });
 
-// Cache-first for instant offline launch. New builds are picked up because BUILD changes the cache name and the
-// browser re-fetches sw.js on navigation; skipWaiting + claim above hand control to the new build.
+// Read only this version's cache, even when the next one is already waiting.
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== self.location.origin) return;
-  e.respondWith(caches.match(e.request).then(r => r || fetch(e.request)));
+  e.respondWith(caches.match(e.request, { cacheName: CACHE }).then(r => r || fetch(e.request)));
 });

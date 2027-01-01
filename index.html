@@ -50,7 +50,19 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
 <head>
 <meta charset="utf-8">
 <title>Twisty’s Tornado</title>
-<meta name="twisty-build" content="2026-12-14-twisty-v24-meadow">
+<meta name="twisty-build" content="2027-01-01-twisty-v25-store">
+<meta name="description" content="Steer a tiny tornado with one finger. Scoop up leaves, grow into a black hole and swallow planets. Play here or get Twisty free on iPhone and iPad.">
+<link rel="canonical" href="https://bensl84.github.io/twistys-tornado/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://bensl84.github.io/twistys-tornado/">
+<meta property="og:title" content="Twisty’s Tornado">
+<meta property="og:description" content="First a leaf. Then a planet. Play a round in your browser or play offline on iPhone and iPad.">
+<meta property="og:image" content="https://bensl84.github.io/twistys-tornado/docs/twisty-play.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Twisty’s black hole pulling in Saturn during a game.">
+<meta name="twitter:card" content="summary_large_image">
+<noscript><style>#start, #mute, #rotate { display:none !important; }</style></noscript>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-itunes-app" content="app-id=6838067563">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -303,8 +315,119 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
   #start .game-title { font-size:clamp(22px,7vmin,30px); }
   #start .disc { width:clamp(44px,13vmin,56px); height:clamp(44px,13vmin,56px); }
 }
-  .ios-download { display:flex; align-items:center; justify-content:center; min-height:44px; margin:12px 0; padding:0 10px; border-radius:14px; background:#203f4c; color:#b5efca; text-align:center; font-size:15px; font-weight:700; touch-action:manipulation; }
-  .ios-download:focus-visible { outline:3px solid #ffd447; outline-offset:3px; }
+/* Web only. Keep the five start buttons primary and the App Store out of play. */
+#start {
+  gap: clamp(9px, 2.4vmin, 22px);
+  justify-content: safe center;
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+#start > * { flex-shrink: 0; }
+#start .disc { touch-action: none; }
+.scale-hint {
+  margin: calc(-1 * clamp(3px, 1vmin, 10px)) 0 0;
+  color: #fff3d6;
+  font-weight: 650;
+  font-size: clamp(16px, 3vmin, 22px);
+  text-shadow: 0 2px 6px #071922;
+}
+.ios-download {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  max-width: 100%;
+  min-height: 44px;
+  margin: 12px 0;
+  padding: 8px 14px;
+  border: 1px solid #b5f5e680;
+  border-radius: 16px;
+  background: #12232df5;
+  color: #fff;
+  text-decoration: none;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+  touch-action: manipulation;
+}
+.ios-download img { border-radius: 9px; }
+.ios-download small {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #b5f5e6;
+}
+.ios-download:hover { background: #203f4c; border-color: #b5f5e6; }
+.ios-download:focus-visible { outline: 3px solid #ffd447; outline-offset: 3px; }
+#start .ios-download { margin: clamp(2px, 1vmin, 12px) 0 0; padding-left: 8px; }
+#result-details .ios-download { margin-inline: 6px; }
+.phone-code { display: none; }
+@media (pointer: fine) and (min-width: 1200px) and (min-height: 600px) {
+  .phone-code {
+    position: absolute;
+    right: max(18px, env(safe-area-inset-right));
+    bottom: max(86px, calc(76px + env(safe-area-inset-bottom)));
+    display: block;
+    padding: 8px 8px 10px;
+    background: #12232df5;
+    border-radius: 16px;
+    color: #fff3d6;
+    font-size: 14px;
+    font-weight: 600;
+    text-align: center;
+  }
+  .phone-code img {
+    display: block;
+    margin-bottom: 8px;
+    border-radius: 9px;
+    image-rendering: pixelated;
+  }
+}
+@media (max-width: 375px) {
+  #timer-pick { gap: 6px; }
+  #timer-pick button { gap: 5px; padding-inline: 8px; font-size: 15px; }
+}
+@media (max-height: 715px) {
+  #start:not(.hidden) ~ #rotate { display: none; }
+}
+@media (max-height: 580px) {
+  #start { gap: 8px; }
+  #timer-summary { margin-top: -3px; }
+}
+@media (max-height: 460px) {
+  .scale-hint { display: none; }
+  #start { gap: 6px; }
+  #timer-pick button { min-height: 44px; }
+  #timer-summary { margin-top: 0; }
+  #start .ios-download { margin: 0; padding-block: 3px; }
+  .ios-download img { width: 34px; height: 34px; }
+}
+/* Leave the fixed sound control a clear lane in short, narrow browser windows. */
+@media (max-width: 415px) and (max-height: 540px) {
+  #start { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+}
+.play-help {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  justify-content: safe center;
+  overflow-y: auto;
+  touch-action: pan-y;
+  background: #12232d;
+  color: #fff3d6;
+  font-size: 17px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.play-help h1 { margin: 0; font-size: 26px; }
+.play-help > a:first-of-type { padding-block: 10px; color: #ffd447; }
 </style>
 </head>
 <body>
@@ -322,7 +445,7 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
       <div class="result-row"><h2>Tornado</h2><span id="result-tornado-time" class="time">0:00</span><span class="mass-label">Farm-city mass consumed</span><span id="result-tornado-mass" class="mass">0.0%</span></div>
       <div class="result-row"><h2>Black hole</h2><span id="result-blackhole-time" class="time">0:00</span><span class="mass-label">Game-universe mass consumed</span><span id="result-blackhole-mass" class="mass">0.0%</span></div>
       <div class="result-row"><h2>Total</h2><span id="result-total-time" class="time">0:00</span><span class="mass-label">Combined consumption score</span><span id="result-total-mass" class="mass">0.0%</span></div>
-      <a class="ios-download" href="https://apps.apple.com/us/app/twistys-tornado/id6838067563" target="_blank" rel="noopener noreferrer">Get Twisty’s free on iPhone &amp; iPad ↗</a>
+      <a class="ios-download" href="https://apps.apple.com/us/app/twistys-tornado/id6838067563" target="_blank" rel="noopener noreferrer">Get Twisty free on the App Store ↗</a>
       <div id="result-levels"><h2 id="result-levels-title">Level times</h2><table><thead><tr><th>Level</th><th>This run</th><th>Best</th></tr></thead><tbody id="result-levels-body"></tbody></table></div>
       <p id="result-clock-help"></p>
       <p class="note">Mass is estimated from object size in this game, not real-world measurements. The three space stages count equally; the combined score averages the farm-city and universe percentages. Time excludes overviews, background time and the ending animation.</p>
@@ -341,6 +464,7 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
 <div id="map-note" class="hidden">An illustrated universe • Sizes, distances and orbits are simplified for play • Tap ◎ to return</div>
 <div id="start" aria-label="Pick a tornado color to start">
   <h1 class="game-title">Twisty’s Tornado</h1>
+  <p class="scale-hint">First a leaf. Then a planet.</p>
   <button type="button" id="world-book" class="book-link" aria-haspopup="dialog">
     <span id="world-choice"></span><span class="book-caption">Worlds &amp; collection book ›</span>
   </button>
@@ -359,6 +483,14 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
     <button type="button" data-timer="long" aria-pressed="false" aria-label="Long: 4 minutes for the town, 3 minutes for each space level"><svg class="clock" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor" stroke="currentColor" stroke-width="2.5"/></svg>Long</button>
   </div>
   <p id="timer-summary"></p>
+  <a class="ios-download" href="https://apps.apple.com/us/app/twistys-tornado/id6838067563" target="_blank" rel="noopener noreferrer">
+    <img src="icon-180.png" width="40" height="40" alt="">
+    <span>Free on iPhone &amp; iPad <span aria-hidden="true">↗</span><small>App Store · Offline play · No ads</small></span>
+  </a>
+  <div class="phone-code" aria-hidden="true">
+    <img alt="" width="123" height="123" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAM0AAADNCAYAAAAbvPRpAAAABHNCSVQICAgIfAhkiAAAAAFzUkdCAK7OHOkAAATdSURBVHic7d3RldMwEIZRlkMDdEED9F8ADdAFJYQG9KAfiZlx9t5n4jhhv6NjRZY/Xq/X6wuw7Wv3CcDTiAZCooGQaCAkGgiJBkKigZBoICQaCIkGQqKBkGggJBoIiQZCooGQaCAkGgiJBkKigdC32wf8/uPn7UP+sz+/f/3za1efY3W8is978r63z3n3O32Xv4MVIw2ERAMh0UBINBC6PhGwcvtCbOXkwvP2hfHti+DdSYmK156Y/newy0gDIdFASDQQEg2ESiYCVip+lb5t0i/pXSsRbnvi34GRBkKigZBoICQaCLVNBEx3+5f+rgveSUv034WRBkKigZBoICQaCJkI+A/34K90Le8/0fW+0xlpICQaCIkGQqKBUNtEwKTl/atzuX1+kzb86/oOVp44sWCkgZBoICQaCIkGQiUTAU9cnn7y1IDb/25X1/k98UkCJ4w0EBINhEQDIdFA6OP1er26T2KiilsDbrt9q8Ht7+BdGGkgJBoIiQZCooHQ9RUBFffCVyyp333tpE0Ap+8l8C57DhhpICQaCIkGQqKB0KhbAyou3LsmJXZ1bVJ4+7vqug2gYrLBSAMh0UBINBASDYSuTwR0LZXfPV7FxELFff4rXZMXXefctZrASAMh0UBINBASDYQe+fjA20vqK5xc3O5+3q6nC1TcbjHpFgIjDYREAyHRQEg0ECrZLLDrgrLil+XpTw1YmbTz//Rf/1eMNBASDYREAyHRQOj6RMCk3fF3vcvF/O7xJk24dH2OE0YaCIkGQqKBkGgg9MgVAbsmXaB2XchOuiDfVbGy4YSRBkKigZBoICQaCLU9PrBiR/9dFasYTr6Xk4v0d5kMmcRIAyHRQEg0EBINhNoeHzjp8XcVj8mb9HSBlUn35U86lxUjDYREAyHRQEg0ECrZI+CJG8Ltmr754Mn7nujaX8CtATCQaCAkGgiJBkJtmwV2XbR2bcZXMTlw8tpJ+xqsVPyf7zLSQEg0EBINhEQDobbNAndN2r1/0vFum/Q97/LUAHgI0UBINBASDYTabg3YfW2FSUv5pz9h4eR4t7k1AB5CNBASDYREA6FHrgioOJdJz7y//ct3160GK1YEwCcgGgiJBkKigdCoPQK6HilYsYrhiedy8h4npm8gaKSBkGggJBoIiQZC41cE7Oq6KOxanj7p1oCK13pqADyYaCAkGgiJBkLfbh9w0uPvJu2OX/G+XXssnLzvpNtGdhlpICQaCIkGQqKBUMmKgEm6Viec6HpaQdcEzsm57L72hJEGQqKBkGggJBoIlawI6LK6AJy0sd3J8Sr2HDgxacLgNiMNhEQDIdFASDQQuj4RsDLpnvlJExUrFZ+jYnKga5KjgpEGQqKBkGggJBoIlUwErHTdG961b0DXPf0V71txvJPv1K0B0Ew0EBINhEQDobaJgC5dmwo+cXPE3YvvJ57fCSMNhEQDIdFASDQQ+nQTAV2Pq5u+3P32+VXsB7D7WisCoJloICQaCIkGQtefGvAum9N1vcfu+07S9Ri/LkYaCIkGQqKBkGggVLIiYNKFbNeS/65/t3L7tSfv0fU5ThhpICQaCIkGQqKB0PUVAfDujDQQEg2ERAMh0UBINBASDYREAyHRQEg0EBINhEQDIdFASDQQEg2ERAMh0UBINBASDYREA6G/PdUoO5tdrzoAAAAASUVORK5CYII=">
+    Scan for the app
+  </div>
 </div>
 <button id="web-pause" class="corner-control pause-control hidden" type="button" aria-label="Pause game">Ⅱ</button>
 <dialog id="pause-menu" aria-labelledby="pause-title">
@@ -375,8 +507,20 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
 <p id="pickup-hint" class="hidden"><span>Drag to the glowing scrap</span></p>
 <div id="countdown" class="hidden" aria-live="off"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="#12232dcc" stroke="#ffffff30" stroke-width="8"/><circle id="countdown-ring" cx="50" cy="50" r="44" fill="none" stroke="#ffd447" stroke-width="8" stroke-linecap="round" stroke-dasharray="276.46" stroke-dashoffset="0"/></svg><span id="countdown-n">10</span></div>
 <svg id="goal-arrow" class="hidden" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 L56 40 L40 40 L40 58 L24 58 L24 40 L8 40 Z" fill="#ffd447" stroke="#12232d" stroke-width="3" stroke-linejoin="round"/></svg>
-<noscript><div id="nojs" style="position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:24px;background:#1c2a36;color:#f2e9d8;font-size:22px;line-height:1.5;text-align:center;">This viewer cannot run the game (scripts are off). Open it in Safari instead: <br><a href="https://bensl84.github.io/twistys-tornado/" style="color:#ffd447;font-size:22px;">bensl84.github.io/twistys-tornado</a></div></noscript>
-<div id="fail" class="hidden" style="position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:24px;background:#1c2a36;color:#f2e9d8;font-size:22px;line-height:1.5;text-align:center;"></div>
+<noscript>
+  <div id="nojs" class="play-help">
+    <h1>Twisty’s Tornado</h1>
+    <p>Turn on JavaScript to play in your browser.</p>
+    <a href="https://bensl84.github.io/twistys-tornado/">Open the web game</a>
+    <a class="ios-download" href="https://apps.apple.com/us/app/twistys-tornado/id6838067563" target="_blank" rel="noopener noreferrer">Get Twisty free on the App Store ↗</a>
+  </div>
+</noscript>
+<div id="fail" class="play-help hidden">
+  <h1>Twisty’s Tornado</h1>
+  <p id="failure-message"></p>
+  <a href="https://bensl84.github.io/twistys-tornado/">Open the web game in Safari</a>
+  <a class="ios-download" href="https://apps.apple.com/us/app/twistys-tornado/id6838067563" target="_blank" rel="noopener noreferrer">Get Twisty free on the App Store ↗</a>
+</div>
 <div id="fade" style="position:absolute;inset:0;z-index:15;background:#000;opacity:0;pointer-events:none;"></div>
 <div id="rotate" aria-label="Rotate the iPad sideways">
   <svg viewBox="0 0 100 100" aria-hidden="true"><rect x="30" y="12" width="40" height="76" rx="6" fill="#f2e9d8" stroke="#8a7a60" stroke-width="4"/><circle cx="50" cy="80" r="3" fill="#8a7a60"/></svg>
@@ -3410,11 +3554,14 @@ function boot() {
     if (F.t < tEnd) { setFade(1 - (F.t - tDark) / T.FINALE_FLASH_S, true); return; }
     setFade(0, false); app.finale = null;showResults();
   }
+  let menuReady = false;
   function onResize() {
     if (!app.R) return;
     const w = Math.max(1, window.innerWidth), h = Math.max(1, window.innerHeight);
     app.R.resize(w, h);
     if(app.resultsOpen){app.R.update(app.G,0);app.R.render();}
+    // A resize clears the canvas. The start screen has no running frame loop to repaint it.
+    else if (menuReady && !app.contextLost && !startEl.classList.contains('hidden')) app.R.render();
   }
   window.addEventListener('resize', onResize);
   document.getElementById('space-map').addEventListener('click',()=>{
@@ -3469,7 +3616,8 @@ function boot() {
   window.addEventListener('mouseup', e => { if (mouseDown && e.button === 0) releaseInput(); });
   window.addEventListener('blur', releaseInput);
   document.addEventListener('gesturestart', e => e.preventDefault());
-  document.addEventListener('touchmove', e => { if (e.target !== canvas&&!e.target.closest('#results,.discovery-book')) e.preventDefault(); }, touchOpts);
+  // Short browser windows can scroll the menu and the static graphics fallback.
+  document.addEventListener('touchmove', e => { if (e.target !== canvas&&!e.target.closest('#results,.discovery-book,#start,.play-help')) e.preventDefault(); }, touchOpts);
   const pauseButton = document.getElementById('web-pause');
   const pauseMenu = document.getElementById('pause-menu');
   const gamePaused = () => pauseMenu.open;
@@ -3557,18 +3705,22 @@ function boot() {
   }
   // Start = pick a color. Five discs; tapping one is the single start tap.
   function pickFrom(e) { const d = e.target && e.target.closest ? e.target.closest('[data-color]') : null; if (d) app.colorId = d.getAttribute('data-color'); return !!d; }
-  startEl.addEventListener('touchend', e => { if (e.target.closest('#metrics-parent,#timer-pick,#world-book')) return; e.preventDefault(); if (app.simMode || !pickFrom(e)) return; startLive(); }, touchOpts);
-  startEl.addEventListener('click', e => { if (e.target.closest('#metrics-parent,#timer-pick,#world-book') || app.simMode || !pickFrom(e)) return; startLive(); });
+  // Let the browser follow the actual link, including taps on its icon and text.
+  const startControls = '#metrics-parent,#timer-pick,#world-book,.ios-download';
+  startEl.addEventListener('touchend', e => { if (e.target.closest(startControls)) return; e.preventDefault(); if (app.simMode || !pickFrom(e)) return; startLive(); }, touchOpts);
+  startEl.addEventListener('click', e => { if (e.target.closest(startControls) || app.simMode || !pickFrom(e)) return; startLive(); });
   window.TwistyMetrics?.initUI();
 
   // First paint (scene visible behind the start disc). If 3D cannot start here, say so instead of a dead disc.
   function showFailure(msg) {
     const f = document.getElementById('fail'); if (!f) return;
-    f.innerHTML = msg + '<br>Open the game in Safari: <a href="https://bensl84.github.io/twistys-tornado/" style="color:#ffd447;font-size:22px;">bensl84.github.io/twistys-tornado</a>';
+    document.getElementById('failure-message').textContent = msg;
+    muteBtn.classList.add('hidden');
     f.classList.remove('hidden'); startEl.classList.add('hidden');
   }
   try { newGame(1, {}); app.R.render(); }
   catch (e) { console.error('boot failed', e); showFailure('This viewer could not start 3D graphics (' + String(e && e.message || e).slice(0, 80) + ').'); }
+  menuReady = true;
 
   // =====================================================================================================
   // SELF-TEST HARNESS — window.__sim(seed, seconds, opts) -> telemetry JSON.
@@ -3783,9 +3935,6 @@ TornadoGame.boot();
 // Offline on the home screen: register the service worker (see sw.js; bump BUILD there on every deploy).
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('./sw.js').catch(function () {});
-  // When a newer worker takes over (a redeploy), reload once so the page matches its cache.
-  var hadController = !!navigator.serviceWorker.controller, reloaded = false;
-  navigator.serviceWorker.addEventListener('controllerchange', function () { if (hadController && !reloaded) { reloaded = true; location.reload(); } });
 }
 </script>
 </body>

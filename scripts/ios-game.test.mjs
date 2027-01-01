@@ -11,7 +11,7 @@ test('App Store promotion is limited to the web game', () => {
   const html = build('web');
   assert.ok(html.includes('<meta name="apple-itunes-app" content="app-id=6838067563">'));
   assert.ok(html.includes('href="https://apps.apple.com/us/app/twistys-tornado/id6838067563"'));
-  assert.doesNotMatch(build('ios'), /apple-itunes-app|apps\.apple\.com|ios-download/);
+  assert.doesNotMatch(build('ios'), /apple-itunes-app|apps\.apple\.com|ios-download|phone-code|og:image|twisty-play\.jpg|scale-hint/);
 });
 
 test('the packaged game teaches a first pickup, pauses, and replays offline', { timeout: 120_000 }, async () => {

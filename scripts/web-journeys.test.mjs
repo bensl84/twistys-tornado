@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 
 const require = createRequire(import.meta.url);
@@ -14,6 +15,84 @@ try {
 }
 const url = new URL('../index.html', import.meta.url).href;
 const store = 'https://apps.apple.com/us/app/twistys-tornado/id6838067563';
+
+test('the game highlights go straight to Apple and the older browser demo', { timeout: 60_000 }, async () => {
+  const browser = await playwright.chromium.launch(process.env.BROWSER_EXECUTABLE
+    ? { executablePath: process.env.BROWSER_EXECUTABLE } : {});
+  const game = 'https://bensl84.github.io/twistys-tornado/';
+  const landing = game + 'app/';
+  const root = readFileSync(new URL(url), 'utf8');
+  const code = readFileSync(new URL('../app/store-code.png', import.meta.url));
+  assert.ok(root.includes('data:image/png;base64,' + code.toString('base64')));
+  assert.ok(readFileSync(new URL('../sitemap.xml', import.meta.url), 'utf8').includes('<loc>' + landing + '</loc>'));
+  try {
+    for (const javaScriptEnabled of [true, false]) {
+      const page = await browser.newPage({
+        viewport: { width: 320, height: 568 }, hasTouch: true, javaScriptEnabled, reducedMotion: 'reduce',
+      });
+      const unexpected = [];
+      const external = [];
+      const movies = [];
+      const errors = [];
+      page.on('pageerror', error => errors.push(error.message));
+      await page.route('**/*', route => {
+        const href = route.request().url();
+        if (href === store || href === game) {
+          external.push([href, route.request().headers().referer]);
+          return route.fulfill({ contentType: 'text/plain', body: 'Destination' });
+        }
+        const file = href.slice(game.length);
+        if (href.startsWith(game) && /^(app\/[a-z0-9.-]*|icon-[0-9]+\.png)$/.test(file)) {
+          if (file.endsWith('.mp4')) movies.push(file);
+          const asset = new URL('../' + (file === 'app/' ? 'app/index.html' : file), import.meta.url);
+          return route.fulfill({ path: fileURLToPath(asset) });
+        }
+        unexpected.push(href);
+        return route.abort();
+      });
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'clipboard', { value: undefined });
+      });
+      await page.goto(landing);
+      assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'), landing);
+      const json = JSON.parse(await page.locator('script[type="application/ld+json"]').textContent());
+      assert.equal(json.downloadUrl, store);
+      assert.equal(json.offers.price, '0');
+      assert.equal(await page.locator('meta[name="apple-itunes-app"]').getAttribute('content'), 'app-id=6838067563');
+      assert.deepEqual(await page.locator('.get, .movie-store').evaluateAll(as => as.map(a => a.href)), [store, store, store]);
+      assert.equal(await page.locator('.demo').evaluate(a => a.href), game);
+      assert.match(await page.locator('#rush .lead').textContent(), /Farm city, tap Rush and pick a color/);
+      assert.deepEqual(await page.locator('.film').evaluateAll(as => as.map(a => a.href)), [landing + 'orbit.mp4', landing + 'rush.mp4']);
+      for (const width of [320, 390, 768, 1280]) {
+        await page.setViewportSize({ width, height: 740 });
+        await page.evaluate(() => document.fonts.ready);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'page overflow at ' + width);
+        const button = await page.locator('.hero .get').boundingBox();
+        assert.ok(button.x >= 0 && button.x + button.width <= width + 0.1 && button.height >= 44);
+      }
+      assert.deepEqual(movies, []);
+      assert.deepEqual(external, []);
+      if (javaScriptEnabled) {
+        await page.getByRole('button', { name: 'Copy challenge link' }).tap();
+        assert.equal(await page.locator('#manual input').inputValue(), landing + '#rush');
+        await page.keyboard.press('Escape');
+        await page.locator('#manual').waitFor({ state: 'hidden' });
+      }
+      await page.setViewportSize({ width: 320, height: 568 });
+      await page.locator('.hero .get').tap();
+      await page.waitForURL(store);
+      await page.goBack();
+      await page.locator('.demo').tap();
+      await page.waitForURL(game);
+      assert.deepEqual(external, [[store, undefined], [game, undefined]]);
+      assert.deepEqual(unexpected, []);
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+  }
+});
 
 test('the browser tab uses a real icon inside the demo directory', () => {
   const page = readFileSync(new URL(url), 'utf8');

@@ -2,7 +2,7 @@
 
 Twisty's Tornado is a one-finger 3D tornado game designed for a young child on an iPad. Pick one of five colors and drag toward the glowing scrap for your first pickup. Collect increasingly large objects to grow from a backyard tornado into a black hole. A complete run moves through the town, solar system, galaxy, and universe before looping back to a new Earth.
 
-[Download free on the App Store](https://apps.apple.com/us/app/twistys-tornado/id6838067563) · [Play the current game](https://bensl84.github.io/twistys-tornado/)
+[Download free on the App Store](https://apps.apple.com/us/app/twistys-tornado/id6838067563) · [Watch the tornado swallow Earth](https://bensl84.github.io/twistys-tornado/app/) · [Play the browser demo](https://bensl84.github.io/twistys-tornado/)
 
 ![Smoothing reference view, captured in v9 before the timer HUD](docs/screenshot.png)
 
@@ -203,6 +203,8 @@ The iOS CI workflow runs the app’s startup, pause and persistence smoke test o
 ## iPhone and iPad support
 
 Pick a color to start and drag one finger across the scene to move. Switch the level timer before you pick a color. During a run, tap the pause button to resume or return to the start screen. After finishing, **Play again** continues into the next world and **Back to start** takes you to the color and timer picker.
+
+For a quick score challenge in the iPhone or iPad game, start in **Farm city**, tap **Rush** and pick a color. Chain pickups and reach the daily goal to earn eight extra seconds. [Watch the 4,370-point demo](https://bensl84.github.io/twistys-tornado/app/#rush). The browser demo focuses on the journey from town to space.
 
 To report a problem, use the [Twisty’s Tornado support tracker](https://github.com/bensl84/twistys-tornado/issues). Reports are public. Include your device model, iOS or iPadOS version, and what happened. Leave out personal information.
 

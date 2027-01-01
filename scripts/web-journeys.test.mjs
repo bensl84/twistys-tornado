@@ -74,7 +74,7 @@ test('the game highlights go straight to Apple and the older browser demo', { ti
       assert.deepEqual(external, []);
       if (javaScriptEnabled) {
         await page.getByRole('button', { name: 'Copy challenge link' }).tap();
-        assert.equal(await page.locator('#manual input').inputValue(), landing + '#rush');
+        assert.equal(await page.locator('#manual input').inputValue(), landing + 'rush/');
         await page.keyboard.press('Escape');
         await page.locator('#manual').waitFor({ state: 'hidden' });
       }
@@ -89,6 +89,67 @@ test('the game highlights go straight to Apple and the older browser demo', { ti
       assert.deepEqual(errors, []);
       await page.close();
     }
+  } finally {
+    await browser.close();
+  }
+});
+
+test('each shared clip has its own preview, a visible player and a direct free download', { timeout: 60_000 }, async () => {
+  const site = 'https://bensl84.github.io/twistys-tornado/';
+  const home = site + 'app/';
+  const fromSite = path => new URL('../' + path, import.meta.url);
+  const map = readFileSync(fromSite('sitemap.xml'), 'utf8');
+  const links = readFileSync(fromSite('app/index.html'), 'utf8');
+  const covers = new Set();
+  const browser = await playwright.chromium.launch(process.env.BROWSER_EXECUTABLE
+    ? { executablePath: process.env.BROWSER_EXECUTABLE } : {});
+  try {
+    for (const [slug, file, seconds] of [['earth', 'orbit.mp4', 12], ['rush', 'rush.mp4', 9]]) {
+      const address = home + slug + '/';
+      assert.ok(links.includes('href="' + slug + '/"'));
+      const row = map.split('<url>').find(x => x.includes('<loc>' + address + '</loc>'));
+      assert.ok(row?.includes('<video:content_loc>' + home + file + '</video:content_loc>'));
+      const page = await browser.newPage({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true });
+      const refused = [];
+      await page.route('**/*', route => {
+        const href = route.request().url();
+        const key = href.slice(site.length);
+        if (href.startsWith(site) && /^(app\/((earth|rush)\/|[a-z0-9-]+\.(css|js|jpg|woff2|png))|icon-[0-9]+\.png)$/.test(key)) {
+          return route.fulfill({ path: fileURLToPath(fromSite(key.endsWith('/') ? key + 'index.html' : key)) });
+        }
+        refused.push(href);
+        return route.abort();
+      });
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'clipboard', { value: { writeText: async s => { window.copied = s; } } });
+      });
+      await page.goto(address);
+      await page.evaluate(() => document.fonts.ready);
+      const video = JSON.parse(await page.locator('script[type="application/ld+json"]').textContent());
+      assert.equal(video['@type'], 'VideoObject');
+      assert.equal(video.url, address);
+      assert.equal(video.duration, 'PT' + seconds + 'S');
+      assert.equal(video.contentUrl, home + file);
+      assert.equal(await page.locator('link[rel="canonical"]').evaluate(n => n.href), address);
+      assert.equal(await page.locator('meta[property="og:url"]').getAttribute('content'), address);
+      const cover = await page.locator('meta[property="og:image"]').getAttribute('content');
+      assert.equal(cover, address + 'cover.jpg');
+      covers.add(readFileSync(fromSite(cover.slice(site.length))).toString('base64'));
+      const player = await page.locator('video').evaluate(n => [n.src, n.poster, n.paused, n.preload, n.playsInline]);
+      assert.deepEqual(player, [video.contentUrl, video.thumbnailUrl, true, 'none', true]);
+      assert.ok(await page.getByRole('button', { name: 'Play ' + seconds + 's' }).isVisible());
+      assert.equal(await page.locator('.get').evaluate(n => n.href), store);
+      assert.ok(await page.locator('.get').evaluate(n => n.getBoundingClientRect().bottom <= innerHeight));
+      if (slug === 'rush') {
+        assert.equal(await page.locator('.demo').evaluate(n => n.href), address + 'scorecards.pdf');
+        assert.equal(readFileSync(fromSite('app/rush/scorecards.pdf')).subarray(0, 5).toString(), '%PDF-');
+      }
+      await page.getByRole('button', { name: 'Copy link' }).tap();
+      assert.equal(await page.evaluate(() => window.copied), address);
+      assert.deepEqual(refused, []);
+      await page.close();
+    }
+    assert.equal(covers.size, 2);
   } finally {
     await browser.close();
   }

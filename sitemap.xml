@@ -1,5 +1,30 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">
   <url><loc>https://bensl84.github.io/twistys-tornado/</loc></url>
   <url><loc>https://bensl84.github.io/twistys-tornado/app/</loc></url>
+  <url>
+    <loc>https://bensl84.github.io/twistys-tornado/app/earth/</loc>
+    <video:video>
+      <video:thumbnail_loc>https://bensl84.github.io/twistys-tornado/app/catch.jpg</video:thumbnail_loc>
+      <video:title>Watch a tornado swallow Earth</video:title>
+      <video:description>Watch a tiny tornado sweep up a farm, grow into a black hole and swallow Earth in Twisty’s Tornado, a free offline game for iPhone and iPad.</video:description>
+      <video:content_loc>https://bensl84.github.io/twistys-tornado/app/orbit.mp4</video:content_loc>
+      <video:duration>12</video:duration>
+      <video:publication_date>2027-01-01</video:publication_date>
+      <video:requires_subscription>no</video:requires_subscription>
+    </video:video>
+  </url>
+  <url>
+    <loc>https://bensl84.github.io/twistys-tornado/app/rush/</loc>
+    <video:video>
+      <video:thumbnail_loc>https://bensl84.github.io/twistys-tornado/app/rush.jpg</video:thumbnail_loc>
+      <video:title>Can you beat 4,370 in Destruction Rush?</video:title>
+      <video:description>Watch the 4,370-point Destruction Rush demo in Twisty’s Tornado. Try the 60-second challenge on iPhone or iPad and print two free scorecards.</video:description>
+      <video:content_loc>https://bensl84.github.io/twistys-tornado/app/rush.mp4</video:content_loc>
+      <video:duration>9</video:duration>
+      <video:publication_date>2027-01-01</video:publication_date>
+      <video:requires_subscription>no</video:requires_subscription>
+    </video:video>
+  </url>
 </urlset>

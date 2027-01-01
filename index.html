@@ -50,7 +50,7 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
 <head>
 <meta charset="utf-8">
 <title>Twisty’s Tornado</title>
-<meta name="twisty-build" content="2026-12-31-twisty-v33-coast">
+<meta name="twisty-build" content="2027-01-01-twisty-v34-farm">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-itunes-app" content="app-id=6838067563">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -444,6 +444,10 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
   #results .card {padding:10px 14px}
 }
 @media(max-width:360px) { #beach-campaign {font-size:14px;padding-inline:5px} }
+#hud-mass.growing {
+  color:#bdffef;font-weight:700;padding-bottom:5px;
+  background:linear-gradient(90deg,#6dffcb var(--growth),#ffffff30 var(--growth)) left bottom / 100% 3px no-repeat;
+}
 </style>
 </head>
 <body>
@@ -1723,6 +1727,7 @@ function createGame(seed, stageId, colorId, timerMode, theme) {
     objs: ST.generate(seed, stageId === 'town' ? theme : null),
     wet:false, water:0, soak:0, flood:0, sweeps:0, waveRadius:0, waveNumber:0, waveCaught:0,
     power: ST.startPower(), tier: 1,
+    farmScraps: 0, farmSearch: 0, farmGust: false,
     pos: { x: sp[0], z: sp[1] }, vel: { x: 0, z: 0 }, acc: { x: 0, z: 0 }, heading: 0, speed: 0,
     finger: { down: false, x: 0, z: 0 },       // ground-plane target
     intent: { x: 0, z: 0 },                    // unit vector toward the finger (drives the funnel tilt)
@@ -1808,6 +1813,12 @@ function advanceLevelClock(G, seconds) {
     }
   }
 }
+// The starter yard grows from real scraps, including little ones that
+// would otherwise turn to dust before the first size increase.
+const FARM_SCRAPS = 5;
+function farmOpening(G) {
+  return G.stage==='town' && !G.theme && !G.rush && G.tier===1 && !G.superSized && !G.timedOut && !G.won;
+}
 function stepGame(G, clockSeconds = DT) {
   G.tick++;
   const T = TUNING;
@@ -1879,8 +1890,14 @@ function stepGame(G, clockSeconds = DT) {
   if (G.theme==='beach') stepShore(G,dt);
   // ---- object interaction ----
   const fr = G.funnelR();
+  // A long sweep with no luck widens the next pickup. Stop as soon as
+  // something lifts, on release, or when the dust devil graduates.
+  const searching = farmOpening(G) && G.finger.down && G.speed>.5 && !G.absorbing.length;
+  if (searching) G.farmSearch += dt;
+  if (searching && G.farmSearch>1.75) G.farmGust=true;
+  const reach = searching && G.farmGust ? clamp((G.farmSearch-1)*2,0,5) : 0;
   const pullR = fr * T.PULL_RADIUS, rattleR = fr * T.RATTLE_RADIUS, blockR = fr * T.BLOCK_RADIUS;
-  const search = Math.max(pullR, rattleR, blockR, G.waveRadius) + 10;
+  const search = Math.max(pullR + reach, rattleR, blockR, G.waveRadius) + 10;
   G.nearby(G.pos.x, G.pos.z, search, _near);
   let blocked = false;
   if (G.squeeze > 0) G.squeeze -= dt;
@@ -1890,7 +1907,8 @@ function stepGame(G, clockSeconds = DT) {
     const dx = o.x - G.pos.x, dz = o.z - G.pos.z;
     const d = Math.hypot(dx, dz);
     if (o.size <= G.power) {
-      if (d < pullR + o.foot) beginAbsorb(G, o, d);
+      if (farmOpening(G) && G.lastInputTick<0) continue;
+      if (d < pullR + o.foot || (reach && !G.absorbing.length && d < pullR + reach + o.foot)) beginAbsorb(G, o, d);
       else if (G.sweeps && d < G.waveRadius + o.foot && o.z >= shoreline(o.x) && o!==G.goalRef) {
         G.sweeps--;
         G.waveCaught++;
@@ -1973,6 +1991,10 @@ function stepSwallow(G, dt) {
 
 function beginAbsorb(G, o, d) {
   if (o === G.goalRef && blackHoleWins(G)) { startSwallow(G); return; }
+  if (farmOpening(G) && G.lastInputTick>=0 && !o.assisted) {
+    G.farmSearch=0;
+    o.farmScrap=true;
+  }
   o.state = 1; o.absorbT = 0;
   const frac = clamp(o.size / G.power, 0, 1);
   o.absorbDur = lerp(TUNING.SPIRAL_S, TUNING.SPIRAL_S_BIG, frac);
@@ -1991,9 +2013,16 @@ function finishAbsorb(G, o) {
   const frac = clamp(o.size / G.power, 0, 1);
   const tierOfObj = o.type.tier;
   const conversion = o.rattledTooBig;
-  if (frac < T.DUST_FRAC && o.type.id !== G.goalId) { G.power *= 1 + T.DUST_GROWTH; G.emit('dust', { size: o.size, tier: tierOfObj, id: o.id, frac, conversion, x: o.x, z: o.z }); return; }
+  const scrap = o.farmScrap && G.farmGust && farmOpening(G);
+  if (!scrap && frac < T.DUST_FRAC && o.type.id !== G.goalId) { G.power *= 1 + T.DUST_GROWTH; G.emit('dust', { size: o.size, tier: tierOfObj, id: o.id, frac, conversion, x: o.x, z: o.z }); return; }
   const prevPower = G.power;
   G.power = Math.min(G.power * (1 + T.GROWTH * (G.stageDef.growthMult ? G.stageDef.growthMult() : (T.TIER_GROWTH_MULT[G.tier - 1] || 1)) * frac), G.goalSize * 1.05);
+  if (o.farmScrap) G.farmScraps=Math.min(FARM_SCRAPS,G.farmScraps+1);
+  if (scrap) {
+    // The first F1 can lift every chair, including ones at the top of the size range.
+    const firstSize = T.TIER_THRESHOLDS[0] * (G.farmScraps===FARM_SCRAPS ? 1+T.SIZE_JITTER : 1);
+    G.power=Math.max(G.power,lerp(T.START_POWER,firstSize,G.farmScraps/FARM_SCRAPS));
+  }
   G.absorbCount++;
   G.shake = Math.min(T.SHAKE_MAX, Math.max(G.shake, T.SHAKE_K * Math.pow(frac, 1.5) * T.SHAKE_MAX / T.SHAKE_MAX));
   if (frac >= T.HITSTOP_MIN_FRAC) G.hitstop = T.HITSTOP_TICKS;
@@ -4858,6 +4887,11 @@ function boot() {
       app.starterPickup = town.objs.find(o => o.starterPickup);
       town.listeners.push(e => {
         if (e.kind === 'supersize') clearPickupGuide();
+        if (e.kind === 'tierup' && e.tier===2 && !town.rush && !town.superSized && town.lastInputTick>=0) {
+          clearPickupGuide();
+          showToast('F1 tornado! Try the chairs');
+          app.audio.chime();
+        }
         if ((e.kind === 'absorb' || (town.rush && e.kind === 'dust')) && app.starterPickup && town.lastInputTick >= 0) {
           clearPickupGuide();
           showToast(town.rush ? 'Keep sweeping for a combo!' : 'Nice! Keep collecting to grow.');
@@ -5046,7 +5080,17 @@ function boot() {
     hud.classList.toggle('f5', town && strength === 5);
     readout('hud-time',formatDuration(town?s.tornadoSeconds:s.blackholeSeconds));
     readout('hud-total',formatDuration(s.totalSeconds));
-    readout('hud-mass',(G.theme==='beach'?'Beach City consumed: ':town?'Farm city consumed: ':'Game universe consumed: ')+formatPercent(town?s.tornadoPercent:s.blackholePercent));
+    // Reuse the mass row while the dust devil is too small for furniture.
+    const mass=document.getElementById('hud-mass'), growing=farmOpening(G);
+    mass.classList.toggle('growing',growing);
+    if (growing) {
+      const progress=Math.floor(100*(G.power-TUNING.START_POWER)/(TUNING.TIER_THRESHOLDS[0]-TUNING.START_POWER));
+      if (mass.dataset.progress!==String(progress)) {
+        mass.dataset.progress=String(progress);
+        mass.style.setProperty('--growth',progress+'%');
+      }
+      readout('hud-mass','Collect scraps → F1 · '+progress+'%');
+    } else readout('hud-mass',(G.theme==='beach'?'Beach City consumed: ':town?'Farm city consumed: ':'Game universe consumed: ')+formatPercent(town?s.tornadoPercent:s.blackholePercent));
     updateLevelClock();
   }
   const countdownEl = document.getElementById('countdown'), ringEl = document.getElementById('countdown-ring'), arrowEl = document.getElementById('goal-arrow'), hudClock = document.getElementById('hud-clock');

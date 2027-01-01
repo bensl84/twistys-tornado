@@ -98,3 +98,46 @@ test('on Long, when the clock runs out on the last level, the black hole pulls y
   const win=seen.find(e=>e.kind==='win');assert.ok(win&&win.swallowed&&win.timedOut);
   assert.ok(G.levelWinT<=G.levelLimit+T.SWALLOW_S+0.1);
 });
+
+test('Farm growth is earned while steering, never from idle time or an empty yard',()=>{
+  const idle=game.createGame(59332,'town','teal','normal',null);
+  run(idle,60);
+  assert.deepEqual([idle.power,idle.hits,idle.tier,idle.farmSearch,idle.farmScraps],[T.START_POWER,0,1,0,0]);
+  const empty=game.createGame(59332,'town','teal','normal',null);
+  empty.nearby=(x,z,r,out)=>{out.length=0;return out;};
+  empty.finger={down:true,x:empty.pos.x+120,z:empty.pos.z};
+  empty.lastInputTick=0;
+  run(empty,5);
+  assert.ok(empty.farmGust);
+  assert.deepEqual([empty.power,empty.tier,empty.hits],[T.START_POWER,1,0]);
+  empty.finger.down=false;
+  const item=empty.objs.find(o=>o.starterPickup);
+  empty.nearby=(x,z,r,out)=>{out.length=0;item.x=x+3;item.z=z;out.push(item);return out;};
+  run(empty,1);
+  assert.equal(item.state,0,'lifted finger disables the wider pull');
+  for(const theme of ['animals','all','beach']){
+    const other=game.createGame(59332,'town','blue','normal',theme);
+    other.finger={down:true,x:other.pos.x+70,z:other.pos.z};
+    other.lastInputTick=0;
+    run(other,4);
+    assert.deepEqual([other.farmScraps,other.farmSearch,other.farmGust],[0,0,false]);
+  }
+});
+
+test('a casual Farm sweep visibly grows from scraps and reaches F1 before clock help',()=>{
+  for(const [width,height] of [[360,640],[1024,768]]){
+    const g=game.createGame(59332,'town','teal','normal',null);
+    const powers=[];
+    g.listeners.push(e=>{if(e.kind==='absorb')powers.push(g.power);});
+    for(let i=1;i<=30*60&&g.tier===1;i++){
+      const t=i/60,cam={...g.camPos,pitch:g.camPitch,fov:T.FOV+g.fovPunch,aspect:width/height};
+      game.screenToGround(cam,width*(.5+.38*Math.sin(2.3*t)),height*(.51+.36*Math.sin(1.64*t+.9)),width,height,g.finger);
+      g.lastInputTick=g.tick;g.finger.down=true;
+      game.stepGame(g);
+    }
+    assert.equal(g.tier,2);
+    assert.ok(g.hits>=5 && !g.superSized && !g.timedOut);
+    assert.ok(powers[0]>T.START_POWER && powers[0]<T.TIER_THRESHOLDS[0]);
+    assert.ok(g.power>=T.TIER_THRESHOLDS[0]);
+  }
+});

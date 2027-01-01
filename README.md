@@ -28,6 +28,8 @@ See [the last full audit (v10)](docs/audit.md) for category ratings, evidence, r
 
 ## 1.3 release candidate
 
+In Classic Farm city, sweep up small scraps to fill the F1 meter. After a stretch of steering without a pickup, the dust devil can reach a little farther. A successful lift resets that reach. Growth still comes from collecting things. At F1, try the chairs. This opening applies only to the original Farm city in Classic.
+
 Tap **Beach City** to jump straight into the water adventure. To use a specific starting color, choose **Worlds & collection book → Beach City**, then tap that color. Use **Pause → Start over** for another run in the same town and mode. Drag up into the waves, stay in the water briefly, and sweep back onto the sand. The flood can catch up to eight eligible objects over 1.6 seconds. Head left along the shore for the pier. Grow big enough to tear apart the Ferris wheel, then take the cruise ship into space. The beach has its own book page, three goals, best times and Rush record. A complete trip returns to Beach City. Original town progression and the seven-town Gold requirement stay independent.
 
 In Classic towns, every fifth combo pickup can trigger a 1.5-second power with a four-second cooldown. Fire leaves a collecting trail, Electric strikes nearby objects, Ice freezes and shatters them, Galaxy pulls objects inward, and Gold gives 50 flat points. Each collecting power can pull at most three eligible objects. F5 splits once into three smaller funnels, collects up to nine extra objects and rejoins over 4.5 seconds. Rush uses the same gust, multiplier and scoring rules for all skins. The skin and F5 effects in Rush are visual only.

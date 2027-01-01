@@ -69,6 +69,11 @@ function boot() {
       app.starterPickup = town.objs.find(o => o.starterPickup);
       town.listeners.push(e => {
         if (e.kind === 'supersize') clearPickupGuide();
+        if (e.kind === 'tierup' && e.tier===2 && !town.rush && !town.superSized && town.lastInputTick>=0) {
+          clearPickupGuide();
+          showToast('F1 tornado! Try the chairs');
+          app.audio.chime();
+        }
         if ((e.kind === 'absorb' || (town.rush && e.kind === 'dust')) && app.starterPickup && town.lastInputTick >= 0) {
           clearPickupGuide();
           showToast(town.rush ? 'Keep sweeping for a combo!' : 'Nice! Keep collecting to grow.');
@@ -263,7 +268,17 @@ function boot() {
     hud.classList.toggle('f5', town && strength === 5);
     readout('hud-time',formatDuration(town?s.tornadoSeconds:s.blackholeSeconds));
     readout('hud-total',formatDuration(s.totalSeconds));
-    readout('hud-mass',(G.theme==='beach'?'Beach City consumed: ':town?'Farm city consumed: ':'Game universe consumed: ')+formatPercent(town?s.tornadoPercent:s.blackholePercent));
+    // Reuse the mass row while the dust devil is too small for furniture.
+    const mass=document.getElementById('hud-mass'), growing=farmOpening(G);
+    mass.classList.toggle('growing',growing);
+    if (growing) {
+      const progress=Math.floor(100*(G.power-TUNING.START_POWER)/(TUNING.TIER_THRESHOLDS[0]-TUNING.START_POWER));
+      if (mass.dataset.progress!==String(progress)) {
+        mass.dataset.progress=String(progress);
+        mass.style.setProperty('--growth',progress+'%');
+      }
+      readout('hud-mass','Collect scraps → F1 · '+progress+'%');
+    } else readout('hud-mass',(G.theme==='beach'?'Beach City consumed: ':town?'Farm city consumed: ':'Game universe consumed: ')+formatPercent(town?s.tornadoPercent:s.blackholePercent));
     updateLevelClock();
   }
   const countdownEl = document.getElementById('countdown'), ringEl = document.getElementById('countdown-ring'), arrowEl = document.getElementById('goal-arrow'), hudClock = document.getElementById('hud-clock');

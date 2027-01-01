@@ -97,3 +97,7 @@
   #results .card {padding:10px 14px}
 }
 @media(max-width:360px) { #beach-campaign {font-size:14px;padding-inline:5px} }
+#hud-mass.growing {
+  color:#bdffef;font-weight:700;padding-bottom:5px;
+  background:linear-gradient(90deg,#6dffcb var(--growth),#ffffff30 var(--growth)) left bottom / 100% 3px no-repeat;
+}

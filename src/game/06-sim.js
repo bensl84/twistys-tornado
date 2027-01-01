@@ -28,6 +28,7 @@ function createGame(seed, stageId, colorId, timerMode, theme) {
     objs: ST.generate(seed, stageId === 'town' ? theme : null),
     wet:false, water:0, soak:0, flood:0, sweeps:0, waveRadius:0, waveNumber:0, waveCaught:0,
     power: ST.startPower(), tier: 1,
+    farmScraps: 0, farmSearch: 0, farmGust: false,
     pos: { x: sp[0], z: sp[1] }, vel: { x: 0, z: 0 }, acc: { x: 0, z: 0 }, heading: 0, speed: 0,
     finger: { down: false, x: 0, z: 0 },       // ground-plane target
     intent: { x: 0, z: 0 },                    // unit vector toward the finger (drives the funnel tilt)
@@ -113,6 +114,12 @@ function advanceLevelClock(G, seconds) {
     }
   }
 }
+// The starter yard grows from real scraps, including little ones that
+// would otherwise turn to dust before the first size increase.
+const FARM_SCRAPS = 5;
+function farmOpening(G) {
+  return G.stage==='town' && !G.theme && !G.rush && G.tier===1 && !G.superSized && !G.timedOut && !G.won;
+}
 function stepGame(G, clockSeconds = DT) {
   G.tick++;
   const T = TUNING;
@@ -184,8 +191,14 @@ function stepGame(G, clockSeconds = DT) {
   if (G.theme==='beach') stepShore(G,dt);
   // ---- object interaction ----
   const fr = G.funnelR();
+  // A long sweep with no luck widens the next pickup. Stop as soon as
+  // something lifts, on release, or when the dust devil graduates.
+  const searching = farmOpening(G) && G.finger.down && G.speed>.5 && !G.absorbing.length;
+  if (searching) G.farmSearch += dt;
+  if (searching && G.farmSearch>1.75) G.farmGust=true;
+  const reach = searching && G.farmGust ? clamp((G.farmSearch-1)*2,0,5) : 0;
   const pullR = fr * T.PULL_RADIUS, rattleR = fr * T.RATTLE_RADIUS, blockR = fr * T.BLOCK_RADIUS;
-  const search = Math.max(pullR, rattleR, blockR, G.waveRadius) + 10;
+  const search = Math.max(pullR + reach, rattleR, blockR, G.waveRadius) + 10;
   G.nearby(G.pos.x, G.pos.z, search, _near);
   let blocked = false;
   if (G.squeeze > 0) G.squeeze -= dt;
@@ -195,7 +208,8 @@ function stepGame(G, clockSeconds = DT) {
     const dx = o.x - G.pos.x, dz = o.z - G.pos.z;
     const d = Math.hypot(dx, dz);
     if (o.size <= G.power) {
-      if (d < pullR + o.foot) beginAbsorb(G, o, d);
+      if (farmOpening(G) && G.lastInputTick<0) continue;
+      if (d < pullR + o.foot || (reach && !G.absorbing.length && d < pullR + reach + o.foot)) beginAbsorb(G, o, d);
       else if (G.sweeps && d < G.waveRadius + o.foot && o.z >= shoreline(o.x) && o!==G.goalRef) {
         G.sweeps--;
         G.waveCaught++;
@@ -278,6 +292,10 @@ function stepSwallow(G, dt) {
 
 function beginAbsorb(G, o, d) {
   if (o === G.goalRef && blackHoleWins(G)) { startSwallow(G); return; }
+  if (farmOpening(G) && G.lastInputTick>=0 && !o.assisted) {
+    G.farmSearch=0;
+    o.farmScrap=true;
+  }
   o.state = 1; o.absorbT = 0;
   const frac = clamp(o.size / G.power, 0, 1);
   o.absorbDur = lerp(TUNING.SPIRAL_S, TUNING.SPIRAL_S_BIG, frac);
@@ -296,9 +314,16 @@ function finishAbsorb(G, o) {
   const frac = clamp(o.size / G.power, 0, 1);
   const tierOfObj = o.type.tier;
   const conversion = o.rattledTooBig;
-  if (frac < T.DUST_FRAC && o.type.id !== G.goalId) { G.power *= 1 + T.DUST_GROWTH; G.emit('dust', { size: o.size, tier: tierOfObj, id: o.id, frac, conversion, x: o.x, z: o.z }); return; }
+  const scrap = o.farmScrap && G.farmGust && farmOpening(G);
+  if (!scrap && frac < T.DUST_FRAC && o.type.id !== G.goalId) { G.power *= 1 + T.DUST_GROWTH; G.emit('dust', { size: o.size, tier: tierOfObj, id: o.id, frac, conversion, x: o.x, z: o.z }); return; }
   const prevPower = G.power;
   G.power = Math.min(G.power * (1 + T.GROWTH * (G.stageDef.growthMult ? G.stageDef.growthMult() : (T.TIER_GROWTH_MULT[G.tier - 1] || 1)) * frac), G.goalSize * 1.05);
+  if (o.farmScrap) G.farmScraps=Math.min(FARM_SCRAPS,G.farmScraps+1);
+  if (scrap) {
+    // The first F1 can lift every chair, including ones at the top of the size range.
+    const firstSize = T.TIER_THRESHOLDS[0] * (G.farmScraps===FARM_SCRAPS ? 1+T.SIZE_JITTER : 1);
+    G.power=Math.max(G.power,lerp(T.START_POWER,firstSize,G.farmScraps/FARM_SCRAPS));
+  }
   G.absorbCount++;
   G.shake = Math.min(T.SHAKE_MAX, Math.max(G.shake, T.SHAKE_K * Math.pow(frac, 1.5) * T.SHAKE_MAX / T.SHAKE_MAX));
   if (frac >= T.HITSTOP_MIN_FRAC) G.hitstop = T.HITSTOP_TICKS;

@@ -4766,6 +4766,14 @@ function boot() {
     if (G.overview || app.resultsOpen || app.finale || document.hidden || app.contextLost ||
         (!app.simMode && (!app.running || gamePaused()))) return;
     screenToGround(camState(), sx, sy, app.R.width, app.R.height, groundPt);
+    // A moving camera can leave a downward swipe targeting the last strip
+    // of water. Give a deliberate near-shore pull a little reach onto sand.
+    if (G.theme === 'beach' && G.wet && sy > app.R.height * .72 && groundPt.z > G.pos.z) {
+      const sand = shoreline(groundPt.x);
+      if (Math.abs(groundPt.x - G.pos.x) < 5 && sand - G.pos.z < 10 && sand - groundPt.z < 6) {
+        groundPt.z = Math.max(groundPt.z, sand + 2.5);
+      }
+    }
     const wasDown = G.finger.down;
     G.finger.down = true; G.finger.x = groundPt.x; G.finger.z = groundPt.z;
     G.lastInputTick = G.tick; if (!wasDown) { G.lastResponseTick = -1; G.bestDF = Infinity; if (!app.simMode && app.running && !G.rush) window.TwistyMetrics?.start(G.stage,G.tier); }

@@ -50,10 +50,10 @@ test('production beach shortcut, first wave, retry and original unlocks offline'
     await p.evaluate(()=>step(25));await shot('wet');
     assert.equal(await p.evaluate(()=>__app.G.wet),true);
     assert.match(await p.locator('#pickup-hint').textContent(),/flood/);
-    for(let i=0;i<16;i++){
-      await drag('touchMove',.78+i*.014);
-      if(await p.evaluate(()=>{step(4);return __app.G.flood>0;}))break;
-    }
+    // A single downward move with a held finger should cross the shore.
+    // Re-sending points as the camera follows can mask a missed return.
+    await drag('touchMove',.84);
+    await p.evaluate(()=>{for(let i=0;i<60&&!__app.G.flood;i++)step();});
     await p.evaluate(()=>step(10));
     await drag('touchEnd');
     await shot('flood');

@@ -61,6 +61,7 @@ test('the game highlights go straight to Apple and the older browser demo', { ti
       assert.equal(await page.locator('meta[name="apple-itunes-app"]').getAttribute('content'), 'app-id=6838067563');
       assert.deepEqual(await page.locator('.get, .movie-store').evaluateAll(as => as.map(a => a.href)), [store, store, store]);
       assert.equal(await page.locator('.demo').evaluate(a => a.href), game);
+      assert.match(await page.locator('#rush .lead').textContent(), /Farm city, tap Rush and pick a color/);
       assert.deepEqual(await page.locator('.film').evaluateAll(as => as.map(a => a.href)), [landing + 'orbit.mp4', landing + 'rush.mp4']);
       for (const width of [320, 390, 768, 1280]) {
         await page.setViewportSize({ width, height: 740 });

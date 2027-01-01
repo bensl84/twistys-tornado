@@ -50,13 +50,31 @@ final class TwistyUITests: XCTestCase {
         app.buttons["Start with a blue tornado"].tap()
         XCTAssertTrue(app.buttons["Pause game"].waitForExistence(timeout: 15))
         let center = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
-        center.press(forDuration: 0.15, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.70, dy: 0.5)))
+        let side = app.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.35))
+        center.press(forDuration: 0.15, thenDragTo: side, withVelocity: .slow, thenHoldForDuration: 1)
+        side.press(forDuration: 0.1, thenDragTo: center, withVelocity: .slow, thenHoldForDuration: 1)
         screenshot("Destruction Rush", app)
         Thread.sleep(forTimeInterval: 59)
         let retry = app.buttons["Try again"]
         XCTAssertTrue(retry.waitForExistence(timeout: 35))
         screenshot("Rush results", app)
-        retry.tap()
+        let pass = app.buttons["Pass & play"]
+        XCTAssertTrue(pass.isHittable)
+        pass.tap()
+        let ready = app.buttons["Ready"]
+        XCTAssertTrue(ready.waitForExistence(timeout: 8))
+        screenshot("Rush handoff", app)
+        app.buttons["Back"].tap()
+        XCTAssertTrue(retry.isHittable)
+        pass.tap()
+        ready.tap()
+        XCTAssertTrue(app.buttons["Pause game"].waitForExistence(timeout: 15))
+        center.press(forDuration: 0.15, thenDragTo: side, withVelocity: .slow, thenHoldForDuration: 1)
+        Thread.sleep(forTimeInterval: 59)
+        let solo = app.buttons["Solo retry"]
+        XCTAssertTrue(solo.waitForExistence(timeout: 35))
+        screenshot("Rush comparison", app)
+        solo.tap()
         XCTAssertTrue(app.buttons["Pause game"].waitForExistence(timeout: 15))
         endActiveRun(app)
     }

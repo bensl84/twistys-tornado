@@ -426,3 +426,149 @@ test('moving out to sea needs a real held return, and lift, pause and new headin
     }
   } finally {await browser.close();}
 });
+
+test('offline Rush pass and play uses earned scores, an identical layout and fresh timers', {timeout:140000}, async()=>{
+  const browser=await chromium.launch(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{args:['--enable-unsafe-swiftshader']});
+  const dir=await mkdtemp(join(tmpdir(),'twisty-pass-'));
+  try {
+    const packaged=join(dir,'index.html');await writeFile(packaged,build('ios'));
+    for(const [width,height,ios] of [[320,568,false],[568,320,true]]) {
+      const page=await browser.newPage({viewport:{width,height},offline:true,hasTouch:true,isMobile:true,reducedMotion:'reduce',locale:'en-US'});
+      const errors=[];
+      page.on('pageerror',e=>errors.push(e.message));
+      page.on('request',r=>{if(!r.url().startsWith('file:'))errors.push(r.url());});
+      await page.addInitScript(frameClock,ios);
+      await page.addInitScript(()=>{
+        const Clock=Date;
+        window.day=3;
+        window.Date=class extends Clock {constructor(...args){super(...(args.length?args:[2027,0,day,12]));}};
+        if(!localStorage.getItem('twisty-rush-v1')) {
+          localStorage.setItem('twisty-rush-v1',JSON.stringify(Array(8).fill(999999)));
+          localStorage.setItem('twisty-timer-v1','short');
+        }
+      });
+      await page.goto(ios?pathToFileURL(packaged).href:new URL('../index.html',import.meta.url).href);
+      const tap=id=>page.locator('#'+id).tap({force:true,timeout:4000});
+      const text=id=>page.locator('#'+id).innerText();
+      const focus=()=>page.evaluate(()=>document.activeElement.id);
+      const saved=()=>page.evaluate(()=>JSON.stringify({...localStorage}));
+      async function inspect(name) {
+        if(process.env.LAUNCH_SHOTS)await page.screenshot({path:join(process.env.LAUNCH_SHOTS,width+'-rush-'+name+'.jpg'),quality:94});
+        assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('#rush-results button')].filter(b=>b.offsetWidth).filter(b=>{
+          const r=b.getBoundingClientRect();
+          return r.top<0||r.bottom>innerHeight||r.left<0||r.right>innerWidth||r.height<44||document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)!==b;
+        }).map(b=>b.id)),[]);
+      }
+      const fresh=()=>page.evaluate(()=>{
+        const g=__app.G;
+        return [g.rush.day,g.theme,g.levelT,g.levelLimit,g.points,g.hits,g.finger.down,g.objs.slice(0,8).map(o=>[o.x,o.z])];
+      });
+      const client=await page.context().newCDPSession(page);
+      // Steer through the actual canvas. The frame clock controls elapsed time only.
+      async function turn(moves) {
+        await page.evaluate(()=>step(4));
+        for(let i=0;i<moves;i++){
+          const x=width*(.5+.32*Math.sin(i*.42)),y=height*(.5-.29*Math.cos(i*.42));
+          await client.send('Input.dispatchTouchEvent',{type:i?'touchMove':'touchStart',touchPoints:[{x,y}]});
+          await page.evaluate(()=>step(6,64));
+        }
+        if(moves)await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+        const result=await page.evaluate(()=>{
+          step(10);
+          const g=__app.G;
+          return {points:g.points,hits:g.hits,limit:g.levelLimit,time:g.levelT};
+        });
+        await page.evaluate(r=>step(1,(r.limit-r.time)*1000+5),result);
+        assert.equal(await text('rush-final'),result.points.toLocaleString('en-US'));
+        assert.equal(await focus(),'rush-again');
+        return result;
+      }
+      await tap('rush-pick');
+      if(ios)await tap('play-beach');else await page.locator('[data-color=blue]').tap({force:true});
+      const initial=await fresh();
+      const first=await turn(48);
+      console.log(width,'rush first',first);
+      assert.ok(first.points>0);
+      assert.equal(first.limit,ios?68:60);
+      await inspect('result');
+      const before=await saved();
+      await tap('rush-pass');
+      assert.equal(await focus(),'rush-ready');
+      assert.equal(await text('rush-town'),ios?'Beach City':'Farm city');
+      assert.equal(await text('rush-bonus'),'Sweep up 12 for 8 extra seconds.');
+      assert.equal(await text('rush-to-beat'),await text('rush-final'));
+      await inspect('handoff');
+      const paused=await fresh();
+      await page.evaluate(()=>step(2,90000));
+      assert.deepEqual(await fresh(),paused);
+      await page.keyboard.press('Escape');
+      assert.equal(await focus(),'rush-pass');
+      await page.keyboard.press('Enter');
+      await tap('rush-back');
+      assert.equal(await focus(),'rush-pass');
+      assert.equal(await saved(),before);
+      await tap('rush-pass');
+      await page.keyboard.press('Enter');
+      assert.deepEqual(await fresh(),initial);
+      await page.evaluate(()=>step(4));
+      await tap(ios?'ios-pause':'web-pause');
+      await page.evaluate(()=>step(1,80000));
+      assert.equal((await fresh())[2],.2);
+      if(ios)await page.evaluate(()=>document.dispatchEvent(new Event('twisty-retry')));
+      else await tap('retry-run');
+      assert.deepEqual(await fresh(),initial);
+      const tie=await turn(48);
+      assert.deepEqual(tie,first);
+      assert.match(await text('rush-title'),/tie/);
+      assert.equal(await text('rush-previous'),await text('rush-final'));
+      await inspect('tie');
+      await tap('rush-pass');await tap('rush-ready');
+      const low=await turn(4);
+      console.log(width,'rush next',low);
+      assert.ok(low.points>0 && low.points<first.points);
+      assert.equal(await text('rush-title'),'Last turn wins!');
+      assert.match(await text('rush-record'),/999,999/);
+      assert.equal(await text('rush-again'),'Solo retry');
+      await inspect('lower');
+      await tap('rush-pass');
+      assert.equal(await text('rush-to-beat'),low.points.toLocaleString('en-US'));
+      await tap('rush-ready');
+      const win=await turn(48);
+      assert.deepEqual(win,first);
+      assert.equal(await text('rush-previous'),low.points.toLocaleString('en-US'));
+      assert.equal(await text('rush-title'),'You win!');
+      await inspect('win');
+      await tap('rush-again');
+      assert.deepEqual(await fresh(),initial);
+      await turn(4);
+      assert.equal(await page.locator('#rush-other').isVisible(),false);
+      if(ios)await tap('rush-pass');
+      await page.evaluate(()=>day++);
+      await tap(ios?'rush-ready':'rush-pass');
+      assert.equal(await focus(),'rush-again');
+      assert.ok(await page.locator('#rush-expired').isVisible());
+      assert.ok(await page.locator('#rush-pass').isHidden());
+      await inspect('expired');
+      await tap('rush-again');
+      assert.equal((await fresh())[0],20270104);
+      await turn(4);await tap('rush-pass');await tap('rush-ready');
+      await tap(ios?'ios-pause':'web-pause');
+      await page.evaluate(()=>day++);
+      if(ios)await page.evaluate(()=>document.dispatchEvent(new Event('twisty-retry')));
+      else await tap('retry-run');
+      assert.equal((await fresh())[0],20270105);
+      await turn(0);
+      assert.ok(await page.locator('#rush-other').isHidden());
+      assert.ok(await page.locator('#rush-pass').isHidden());
+      assert.deepEqual(await page.evaluate(()=>[localStorage.getItem('twisty-timer-v1'),JSON.parse(localStorage.getItem('twisty-rush-v1')),Object.keys(localStorage).filter(k=>/pass|handoff|challeng/i.test(k))]),['short',Array(8).fill(999999),[]]);
+      if(!ios){
+        await tap('rush-again');await turn(4);await tap('rush-pass');await tap('rush-ready');
+        await tap('web-pause');await tap('end-run');
+        await page.waitForSelector('#start',{state:'visible',timeout:5000});
+        assert.ok(await page.locator('#rush-results').isHidden());
+      }
+      assert.deepEqual(errors,[]);
+      await page.close();
+    }
+  }finally{await browser.close();await rm(dir,{recursive:true,force:true});}
+});

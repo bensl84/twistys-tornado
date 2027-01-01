@@ -28,6 +28,8 @@ See [the last full audit (v10)](docs/audit.md) for category ratings, evidence, r
 
 ## 1.3 release candidate
 
+After a turn in Destruction Rush, tap **Pass & play** to challenge someone on the same device. Hand it over at the score to beat. The next 60 seconds start on **Ready**. Each player can earn 8 extra seconds. Pass again to challenge the latest score, or retry solo. The target stays in memory and expires when the daily layout changes. Town records and unlocks are shared as usual.
+
 In Classic Farm city, sweep up small scraps to fill the F1 meter. After a stretch of steering without a pickup, the dust devil can reach a little farther. A successful lift resets that reach. Growth still comes from collecting things. At F1, try the chairs. This opening applies only to the original Farm city in Classic.
 
 Tap **Beach City** to jump straight into the water adventure. To use a specific starting color, choose **Worlds & collection book → Beach City**, then tap that color. Use **Pause → Start over** for another run in the same town and mode. Drag up into the waves, stay in the water briefly, and sweep back onto the sand. The flood can catch up to eight eligible objects over 1.6 seconds. Head left along the shore for the pier. Grow big enough to tear apart the Ferris wheel, then take the cruise ship into space. The beach has its own book page, three goals, best times and Rush record. A complete trip returns to Beach City. Original town progression and the seven-town Gold requirement stay independent.

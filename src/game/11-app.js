@@ -336,6 +336,27 @@ function boot() {
       button.disabled=true;
     };
   }
+  // Keep only the turn being challenged. The ordinary Rush result remains
+  // frozen behind the handoff, so Back never starts a clock or saves a score.
+  const recap = document.getElementById('rush-recap');
+  const handoff = document.getElementById('rush-handoff');
+  const passButton = document.getElementById('rush-pass');
+  const readyButton = document.getElementById('rush-ready');
+  const againButton = document.getElementById('rush-again');
+  let targetTurn = null;
+  function showHandoff(open) {
+    recap.hidden = open;
+    handoff.hidden = !open;
+    rushResults.setAttribute('aria-labelledby',open ? 'rush-turn' : 'rush-title');
+    if (rushResults.open) (open ? readyButton : passButton.hidden ? againButton : passButton).focus();
+  }
+  function canPass(day) {
+    const expired = app.G.rush.day !== day;
+    passButton.hidden = expired || app.G.lastInputTick < 0;
+    document.getElementById('rush-expired').hidden = !expired;
+    againButton.setAttribute('aria-describedby',expired ? 'rush-expired rush-title rush-scores' : 'rush-title rush-scores');
+    return !passButton.hidden;
+  }
   function finishRush(G) {
     app.resultsOpen = true;
     releaseInput();
@@ -348,9 +369,17 @@ function boot() {
       records[app.loop] = G.points;
       writeStore(rushKey,JSON.stringify(records));
     }
-    readout('rush-again',app.loop===Discoveries.beach ? 'Replay Beach' : 'Try again');
-    readout('rush-home',app.loop===Discoveries.beach ? 'Start & worlds' : 'Back to start');
-    readout('rush-title',G.points > previous ? 'New town record!' : 'Time’s up!');
+    const target = targetTurn;
+    targetTurn = null;
+    const beach = app.loop === Discoveries.beach;
+    readout('rush-again',target ? 'Solo retry' : beach ? 'Replay Beach' : 'Try again');
+    readout('rush-home',beach ? 'Start & worlds' : 'Back to start');
+    const title = G.points > previous ? 'New town record!' : 'Time’s up!';
+    readout('rush-title',!target ? title : G.points === target.points ? 'It’s a tie!' :
+      G.points > target.points ? 'You win!' : 'Last turn wins!');
+    document.getElementById('rush-other').hidden = !target;
+    document.getElementById('rush-you').hidden = !target;
+    readout('rush-previous',target ? target.points.toLocaleString() : '');
     readout('rush-final',G.points.toLocaleString());
     readout('rush-record',Discoveries.worlds[app.loop].name + ' best · ' + rushBest().toLocaleString());
     const finds=runFinds ? '+'+runFinds+(runFinds===1?' find':' finds')+' · ' : '';
@@ -359,12 +388,35 @@ function boot() {
     updateRunHud();
     toastEl.classList.add('hidden');
     offerSkin('rush-equip');
+    canPass(rushDay());
+    showHandoff(false);
     rushResults.showModal();
-    document.getElementById('rush-again').focus();
+    againButton.focus();
   }
-  rushResults.addEventListener('cancel', e => e.preventDefault());
-  document.getElementById('rush-again').addEventListener('click', () => {
-    if (!rushResults.open) return;
+  passButton.addEventListener('click', () => {
+    if (!rushResults.open || recap.hidden) return;
+    if (!canPass(rushDay())) { againButton.focus(); return; }
+    readout('rush-town', Discoveries.worlds[app.loop].name);
+    readout('rush-to-beat', app.G.points.toLocaleString());
+    readout('rush-bonus', 'Sweep up '+app.G.rush.target+' for 8 extra seconds.');
+    showHandoff(true);
+  });
+  document.getElementById('rush-back').addEventListener('click', () => showHandoff(false));
+  rushResults.addEventListener('cancel', e => {
+    e.preventDefault();
+    if (!handoff.hidden) showHandoff(false);
+  });
+  readyButton.addEventListener('click', () => {
+    if (!rushResults.open || handoff.hidden) return;
+    // Check again after passing the device, using the same date for the seed.
+    const day = rushDay();
+    if (!canPass(day)) { showHandoff(false); return; }
+    targetTurn = {day, town:app.loop, points:app.G.points};
+    rushResults.close();
+    startLive(false, day);
+  });
+  againButton.addEventListener('click', () => {
+    if (!rushResults.open || recap.hidden) return;
     window.TwistyMetrics?.rush?.('replay',app.G.stage,app.G.tier);
     rushResults.close();
     startLive();
@@ -585,7 +637,7 @@ function boot() {
   window.addEventListener('mouseup', e => { if (mouseDown && e.button === 0) releaseInput(); });
   window.addEventListener('blur', releaseInput);
   document.addEventListener('gesturestart', e => e.preventDefault());
-  document.addEventListener('touchmove', e => { if (e.target !== canvas&&!e.target.closest('#results,.discovery-book')) e.preventDefault(); }, touchOpts);
+  document.addEventListener('touchmove', e => { if (e.target !== canvas&&!e.target.closest('#results,#rush-results,.discovery-book')) e.preventDefault(); }, touchOpts);
 //#web
   const pauseButton = document.getElementById('web-pause');
   const pauseMenu = document.getElementById('pause-menu');
@@ -699,7 +751,7 @@ function boot() {
     updatePickupGuide();
     if (Gn.stage === 'solar' && !app.arriving && !app.finale && !app.resultsOpen) planets.update(Gn,app.R);
   }
-  function startLive(restart=false) {
+  function startLive(restart=false, day=app.rushing ? rushDay() : null) {
     releaseInput();
     rewards = [];
     toastEl.classList.add('hidden');
@@ -707,7 +759,8 @@ function boot() {
     app.finale = null; setFade(0, false); if (app.R) app.R.setFinale(0);
     try {
       if (app.rushing) {
-        const day = rushDay();
+        // A paused restart keeps the challenge only on the identical layout.
+        if (targetTurn && (targetTurn.day !== day || targetTurn.town !== app.loop)) targetTurn = null;
         newGame(day, {rushDay:day});
         window.TwistyMetrics?.rush?.('start',app.G.stage,app.G.tier);
       } else if (restart || !app.G || app.G.won || app.G.stage !== 'town' || app.G.colorId !== app.colorId || app.G.timerMode !== app.timerMode || app.G.theme !== themeForLoop(app.loop)) { newGame((Date.now() % 100000) | 0, {}); app.winShown = false; } }

@@ -53,7 +53,7 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
 <!--#ios-->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:">
 <!--#end-->
-<meta name="twisty-build" content="2027-01-01-twisty-v37-ocean">
+<meta name="twisty-build" content="2027-01-01-twisty-v38-pass">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <!--#web-->
 <meta name="apple-itunes-app" content="app-id=6838067563">
@@ -83,14 +83,34 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
 <canvas id="c"></canvas>
 <div id="run-hud" class="hidden" aria-label="Current run statistics"><div id="rush-hud" hidden><b id="rush-score"></b><span id="rush-mission"></span></div><div id="chain" hidden><span id="chain-label"></span><i></i></div><div id="hud-stage">Farm city · 1 of 4</div><div><span id="hud-form">Tornado</span><strong id="hud-time">0:00</strong></div><div id="hud-quest"></div><div id="hud-mass">Farm city consumed: 0.0%</div><div>Run time <span id="hud-total">0:00</span></div><div id="hud-clock">Level time left <span id="hud-left">1:30</span> · Best <span id="hud-best">–</span></div></div>
 <dialog id="rush-results" aria-labelledby="rush-title">
-  <div class="rush-kicker">⚡ DESTRUCTION RUSH</div>
-  <h2 id="rush-title">Time’s up!</h2>
-  <strong id="rush-final"></strong>
-  <p id="rush-record"></p><p id="rush-stats"></p><p id="rush-earned"></p>
-  <button type="button" class="equip-reward" id="rush-equip" hidden></button>
-  <div class="game-actions">
-    <button id="rush-home" type="button">Back to start</button>
-    <button class="primary-action" id="rush-again" type="button">Try again</button>
+  <div id="rush-recap">
+    <div class="rush-kicker">⚡ DESTRUCTION RUSH</div>
+    <h2 id="rush-title">Time’s up!</h2>
+    <div id="rush-scores">
+      <div id="rush-other" hidden>Last turn<strong id="rush-previous"></strong></div>
+      <div><span id="rush-you" hidden>You</span><strong id="rush-final"></strong></div>
+    </div>
+    <p id="rush-record"></p><p id="rush-stats"></p><p id="rush-earned"></p>
+    <button type="button" class="equip-reward" id="rush-equip" hidden></button>
+    <p id="rush-expired" role="status" hidden>New day, new layout. Play solo to set a fresh target.</p>
+    <div class="game-actions">
+      <button class="primary-action" id="rush-again" aria-describedby="rush-title rush-scores" type="button">Try again</button>
+      <button id="rush-pass" type="button">Pass &amp; play</button>
+      <button id="rush-home" type="button">Back to start</button>
+    </div>
+  </div>
+  <div id="rush-handoff" hidden>
+    <div class="rush-kicker">PASS &amp; PLAY</div>
+    <h2 id="rush-turn">Your turn!</h2>
+    <div id="rush-target">
+      <span id="rush-town"></span> · Score to beat
+      <strong id="rush-to-beat"></strong>
+    </div>
+    <p id="rush-rules">You have 60 seconds.<br><span id="rush-bonus"></span></p>
+    <div class="game-actions">
+      <button id="rush-back" type="button">Back</button>
+      <button id="rush-ready" type="button" class="primary-action" aria-describedby="rush-target rush-rules">Ready</button>
+    </div>
   </div>
 </dialog>
 <section id="results" class="hidden" role="dialog" aria-modal="true" aria-labelledby="results-title">

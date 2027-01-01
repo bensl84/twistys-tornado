@@ -50,7 +50,7 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
 <head>
 <meta charset="utf-8">
 <title>Twisty’s Tornado</title>
-<meta name="twisty-build" content="2026-12-31-twisty-v32-coast">
+<meta name="twisty-build" content="2026-12-31-twisty-v33-coast">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-itunes-app" content="app-id=6838067563">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -428,6 +428,22 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
   #rush-results :is(p,h2,.equip-reward) {margin-block:3px}
   #rush-results .game-actions button {min-height:44px}
 }
+
+#shore-status {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#pickup-hint.shore span {font-size:clamp(13px,3.6vmin,17px);padding:7px 10px;line-height:1.2;text-wrap:balance}
+#beach-campaign {display:block;margin:0 auto 6px;min-height:44px;padding:6px 12px;border:1px solid #82c6cc80;
+  background:#163b4a;border-radius:12px;color:#c6faff;font:700 15px system-ui;width:100%;cursor:pointer}
+#beach-campaign[hidden] {display:none}
+@media(max-width:410px) {
+  #results .game-actions button, #rush-results .game-actions button {font-size:14px;padding-inline:7px}
+  #results #next-world {font-size:14px;margin-bottom:6px}
+}
+@media(max-height:420px) {
+  #results .game-actions button {min-height:44px}
+  #results #next-world {margin-bottom:4px;font-size:14px}
+  #results .card {padding:10px 14px}
+}
+@media(max-width:360px) { #beach-campaign {font-size:14px;padding-inline:5px} }
 </style>
 </head>
 <body>
@@ -464,6 +480,7 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
     </div>
     <div class="result-actions">
       <p id="next-world"></p>
+      <button id="beach-campaign" type="button" hidden></button>
       <div class="game-actions">
         <button id="play-again" class="primary-action" type="button">Play again</button>
         <button id="results-home" type="button">Back to start</button>
@@ -545,6 +562,7 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
 <button id="mute" type="button" aria-pressed="false" aria-label="Turn sound off">🔊</button>
 <div id="world-card" class="hidden" aria-live="polite"><div class="icon"></div><div class="name"></div></div>
 <div id="toast" class="hidden" aria-live="polite"></div>
+<span id="shore-status" role="status" aria-live="polite" aria-atomic="true"></span>
 <div id="pickup-marker" class="hidden" aria-hidden="true"></div>
 <p id="pickup-hint" class="hidden"><span>Drag to the glowing scrap</span></p>
 <div id="countdown" class="hidden" aria-live="off"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="#12232dcc" stroke="#ffffff30" stroke-width="8"/><circle id="countdown-ring" cx="50" cy="50" r="44" fill="none" stroke="#ffd447" stroke-width="8" stroke-linecap="round" stroke-dasharray="276.46" stroke-dashoffset="0"/></svg><span id="countdown-n">10</span></div>
@@ -4724,17 +4742,41 @@ function createSkins(readStore, writeStore) {
   }
   return { apply, pickup, completed, select, list };
 }
-// Keep the direction on the playfield, away from the steering target. Once
-// a player has brought a wave ashore, leave the next goal to the regular HUD.
-function shoreHint(game) {
-  if(game.won || game.timedOut || game.superSized || game.levelT>18) return '';
-  if(game.flood>0 && game.waveNumber===1) {
-    const count=game.waveCaught;
-    return count ? 'Wave swept up '+count+'!' : 'Flood! Sweep the sand';
+// Only the invitation expires on a timer. The way back and the reward
+// follow the player's first crossing, even for a late or interrupted drag.
+function createShoreGuide(learned, remember, announce) {
+  let game, rewardUntil, caught, lastCue;
+  function reset() {
+    game=null;
+    rewardUntil=0;
+    caught=0;
+    lastCue=0;
+    announce('');
   }
-  if(game.waveNumber) return '';
-  if(game.wet) return game.soak>=.18?'↓ Drag back to flood the beach':'Waterspout!';
-  return '↑ Drag into the waves';
+  function hint(g) {
+    if (g!==game) { reset(); game=g; }
+    if (g.won || g.timedOut || g.superSized || g.levelLimit-g.levelT<=TUNING.SUPER_SIZE_AT_S) return '';
+    if (!learned && g.waveNumber) {
+      learned=true;
+      remember();
+      rewardUntil=g.levelT+2.5;
+      announce('Flood! Your wave sweeps up small objects on the sand.');
+    }
+    if (g.levelT<rewardUntil) {
+      if (g.waveNumber===1) caught=g.waveCaught;
+      return caught ? 'Wave swept up '+caught+'!' : 'Flood! Sweep the sand';
+    }
+    if (learned) return '';
+    if (g.wet) {
+      const back='Pull down and hold to flood the beach';
+      if (lastCue<2) { lastCue=2; announce('Waterspout! '+back); }
+      return '↓ '+back;
+    }
+    if (g.levelT>18 || lastCue===2) return '';
+    if (!lastCue) { lastCue=1; announce('Drag into the waves'); }
+    return '↑ Drag into the waves';
+  }
+  return {hint,reset};
 }
 
 function nextGoal(book,page) {
@@ -5067,6 +5109,8 @@ function boot() {
       records[app.loop] = G.points;
       writeStore(rushKey,JSON.stringify(records));
     }
+    readout('rush-again',app.loop===Discoveries.beach ? 'Replay Beach' : 'Try again');
+    readout('rush-home',app.loop===Discoveries.beach ? 'Start & worlds' : 'Back to start');
     readout('rush-title',G.points > previous ? 'New town record!' : 'Time’s up!');
     readout('rush-final',G.points.toLocaleString());
     readout('rush-record',Discoveries.worlds[app.loop].name + ' best · ' + rushBest().toLocaleString());
@@ -5140,20 +5184,28 @@ function boot() {
     toastEl.textContent = text; toastEl.classList.add('hidden'); void toastEl.offsetWidth; toastEl.classList.remove('hidden');
     clearTimeout(showToast.t); showToast.t = setTimeout(() => toastEl.classList.add('hidden'), 2700);
   }
+  // The visible counter can change several times in a second. VoiceOver
+  // gets a separate, stable announcement only when the instruction changes.
+  const shoreGuide=createShoreGuide(readStore('twisty-shore-v1','')==='1',
+    ()=>writeStore('twisty-shore-v1','1'), text=>readout('shore-status',text));
   const pickupHint = document.getElementById('pickup-hint'), pickupHintText = pickupHint.firstElementChild;
   const pickupMarker = document.getElementById('pickup-marker'), pickupPoint = new THREE.Vector3();
   function clearPickupGuide() {
     app.starterPickup = null;
+    shoreGuide.reset();
+    pickupHint.removeAttribute('aria-hidden');
     pickupHint.classList.remove('shore','reward');
     pickupHint.classList.add('hidden');
     pickupMarker.classList.add('hidden');
   }
   function updatePickupGuide() {
     if(app.G.theme==='beach') {
-      const hint=shoreHint(app.G);
+      const hint=app.resultsOpen || app.finale ? '' : shoreGuide.hint(app.G);
+      if (!hint) readout('shore-status','');
+      if (!pickupHint.classList.contains('shore')) pickupHint.setAttribute('aria-hidden','true');
       pickupHint.classList.toggle('hidden',!hint || app.resultsOpen || !!app.finale);
       pickupHint.classList.add('shore');
-      pickupHint.classList.toggle('reward',app.G.flood>0);
+      pickupHint.classList.toggle('reward',app.G.waveNumber>0);
       if(pickupHintText.textContent!==hint)pickupHintText.textContent=hint;
       return;
     }
@@ -5188,10 +5240,21 @@ function boot() {
     { const sm = document.createElement('small'); sm.textContent = 'Steered and beat the clock'; stars.appendChild(sm); }
     readout('result-clock-help', clean ? '' : '⏱ Finished with clock help');
     const next = themeInfo(app.G.theme);
-    document.getElementById('next-world').textContent = app.loop===Discoveries.beach ? nextGoal(book,app.loop) : next ? 'Next world: ' + next.icon + ' ' + next.name : '';
+    const beach=app.finishedWorld===Discoveries.beach;
+    const goal=beach ? nextGoal(book,app.finishedWorld) : '';
+    readout('next-world',beach ? (goal.startsWith('★') ? goal : 'Next · '+goal) : next ? 'Next world: ' + next.icon + ' ' + next.name : '');
+    readout('play-again',beach ? 'Replay Beach City' : 'Play again');
+    const campaign=document.getElementById('beach-campaign');
+    campaign.hidden=!beach;
+    if (beach) campaign.textContent=app.unlocked ? 'Continue in '+Discoveries.worlds[app.unlocked].name+' ›' : 'Farm city · Unlock more worlds ›';
     // a run the clock had to finish still shows its total, but only a run that beat every clock can set the best
     if (complete) { const prev = bestFor(mode, 'run'), nb = clean && (prev === null || total < prev - 1e-6); if (nb) setBest(mode, 'run', total); row('Whole run', formatDuration(total), nb ? formatDuration(total) + ' ★' : prev === null ? '–' : formatDuration(prev), nb); }
   }
+  document.getElementById('beach-campaign').addEventListener('click',()=>{
+    if (!app.resultsOpen || app.finishedWorld!==Discoveries.beach) return;
+    selectWorld(app.unlocked);
+    startLive(true);
+  });
   document.getElementById('play-again').addEventListener('click',()=>{
     rewards = [];
     setTimeout(() => showWorldCard(app.G.theme), 250);
@@ -5242,19 +5305,19 @@ function boot() {
   }
   const findTouch = touches => Array.from(touches).find(t => t.identifier === activeTouch);
   canvas.addEventListener('touchstart', e => {
-    e.preventDefault();
+    if (e.cancelable) e.preventDefault();
     if (app.simMode || activeTouch !== null || !e.changedTouches.length) return;
     const t = e.changedTouches[0];
     activeTouch = t.identifier;
     setTouch(t.clientX, t.clientY);
   }, touchOpts);
   canvas.addEventListener('touchmove', e => {
-    e.preventDefault();
+    if (e.cancelable) e.preventDefault();
     const t = findTouch(e.changedTouches);
     if (t && !app.simMode) setTouch(t.clientX, t.clientY);
   }, touchOpts);
   function endTouch(e) {
-    e.preventDefault();
+    if (e.cancelable) e.preventDefault();
     if (activeTouch !== null && !findTouch(e.touches)) releaseInput();
   }
   canvas.addEventListener('touchend', endTouch, touchOpts);

@@ -81,3 +81,19 @@
   #rush-results :is(p,h2,.equip-reward) {margin-block:3px}
   #rush-results .game-actions button {min-height:44px}
 }
+
+#shore-status {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#pickup-hint.shore span {font-size:clamp(13px,3.6vmin,17px);padding:7px 10px;line-height:1.2;text-wrap:balance}
+#beach-campaign {display:block;margin:0 auto 6px;min-height:44px;padding:6px 12px;border:1px solid #82c6cc80;
+  background:#163b4a;border-radius:12px;color:#c6faff;font:700 15px system-ui;width:100%;cursor:pointer}
+#beach-campaign[hidden] {display:none}
+@media(max-width:410px) {
+  #results .game-actions button, #rush-results .game-actions button {font-size:14px;padding-inline:7px}
+  #results #next-world {font-size:14px;margin-bottom:6px}
+}
+@media(max-height:420px) {
+  #results .game-actions button {min-height:44px}
+  #results #next-world {margin-bottom:4px;font-size:14px}
+  #results .card {padding:10px 14px}
+}
+@media(max-width:360px) { #beach-campaign {font-size:14px;padding-inline:5px} }

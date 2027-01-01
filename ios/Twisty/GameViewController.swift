@@ -5,7 +5,7 @@ import CryptoKit
 final class GameViewController: UIViewController, WKNavigationDelegate, WKScriptMessageHandler {
     private static let saveKeys = [
         "twisty-timer-v1", "twisty-best-v1", "twisty-loop-v1", "twisty-mute-v1",
-        "twisty-book-v1", "twisty-skins-v1", "twisty-rush-v1"
+        "twisty-book-v1", "twisty-skins-v1", "twisty-rush-v1", "twisty-shore-v1"
     ]
     private static let messageName = "twisty"
     private static let metricsMessage = "twistyMetrics"

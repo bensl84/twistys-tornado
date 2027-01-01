@@ -326,6 +326,8 @@ function boot() {
       records[app.loop] = G.points;
       writeStore(rushKey,JSON.stringify(records));
     }
+    readout('rush-again',app.loop===Discoveries.beach ? 'Replay Beach' : 'Try again');
+    readout('rush-home',app.loop===Discoveries.beach ? 'Start & worlds' : 'Back to start');
     readout('rush-title',G.points > previous ? 'New town record!' : 'Time’s up!');
     readout('rush-final',G.points.toLocaleString());
     readout('rush-record',Discoveries.worlds[app.loop].name + ' best · ' + rushBest().toLocaleString());
@@ -399,20 +401,28 @@ function boot() {
     toastEl.textContent = text; toastEl.classList.add('hidden'); void toastEl.offsetWidth; toastEl.classList.remove('hidden');
     clearTimeout(showToast.t); showToast.t = setTimeout(() => toastEl.classList.add('hidden'), 2700);
   }
+  // The visible counter can change several times in a second. VoiceOver
+  // gets a separate, stable announcement only when the instruction changes.
+  const shoreGuide=createShoreGuide(readStore('twisty-shore-v1','')==='1',
+    ()=>writeStore('twisty-shore-v1','1'), text=>readout('shore-status',text));
   const pickupHint = document.getElementById('pickup-hint'), pickupHintText = pickupHint.firstElementChild;
   const pickupMarker = document.getElementById('pickup-marker'), pickupPoint = new THREE.Vector3();
   function clearPickupGuide() {
     app.starterPickup = null;
+    shoreGuide.reset();
+    pickupHint.removeAttribute('aria-hidden');
     pickupHint.classList.remove('shore','reward');
     pickupHint.classList.add('hidden');
     pickupMarker.classList.add('hidden');
   }
   function updatePickupGuide() {
     if(app.G.theme==='beach') {
-      const hint=shoreHint(app.G);
+      const hint=app.resultsOpen || app.finale ? '' : shoreGuide.hint(app.G);
+      if (!hint) readout('shore-status','');
+      if (!pickupHint.classList.contains('shore')) pickupHint.setAttribute('aria-hidden','true');
       pickupHint.classList.toggle('hidden',!hint || app.resultsOpen || !!app.finale);
       pickupHint.classList.add('shore');
-      pickupHint.classList.toggle('reward',app.G.flood>0);
+      pickupHint.classList.toggle('reward',app.G.waveNumber>0);
       if(pickupHintText.textContent!==hint)pickupHintText.textContent=hint;
       return;
     }
@@ -447,10 +457,21 @@ function boot() {
     { const sm = document.createElement('small'); sm.textContent = 'Steered and beat the clock'; stars.appendChild(sm); }
     readout('result-clock-help', clean ? '' : '⏱ Finished with clock help');
     const next = themeInfo(app.G.theme);
-    document.getElementById('next-world').textContent = app.loop===Discoveries.beach ? nextGoal(book,app.loop) : next ? 'Next world: ' + next.icon + ' ' + next.name : '';
+    const beach=app.finishedWorld===Discoveries.beach;
+    const goal=beach ? nextGoal(book,app.finishedWorld) : '';
+    readout('next-world',beach ? (goal.startsWith('★') ? goal : 'Next · '+goal) : next ? 'Next world: ' + next.icon + ' ' + next.name : '');
+    readout('play-again',beach ? 'Replay Beach City' : 'Play again');
+    const campaign=document.getElementById('beach-campaign');
+    campaign.hidden=!beach;
+    if (beach) campaign.textContent=app.unlocked ? 'Continue in '+Discoveries.worlds[app.unlocked].name+' ›' : 'Farm city · Unlock more worlds ›';
     // a run the clock had to finish still shows its total, but only a run that beat every clock can set the best
     if (complete) { const prev = bestFor(mode, 'run'), nb = clean && (prev === null || total < prev - 1e-6); if (nb) setBest(mode, 'run', total); row('Whole run', formatDuration(total), nb ? formatDuration(total) + ' ★' : prev === null ? '–' : formatDuration(prev), nb); }
   }
+  document.getElementById('beach-campaign').addEventListener('click',()=>{
+    if (!app.resultsOpen || app.finishedWorld!==Discoveries.beach) return;
+    selectWorld(app.unlocked);
+    startLive(true);
+  });
   document.getElementById('play-again').addEventListener('click',()=>{
     rewards = [];
     setTimeout(() => showWorldCard(app.G.theme), 250);
@@ -501,19 +522,19 @@ function boot() {
   }
   const findTouch = touches => Array.from(touches).find(t => t.identifier === activeTouch);
   canvas.addEventListener('touchstart', e => {
-    e.preventDefault();
+    if (e.cancelable) e.preventDefault();
     if (app.simMode || activeTouch !== null || !e.changedTouches.length) return;
     const t = e.changedTouches[0];
     activeTouch = t.identifier;
     setTouch(t.clientX, t.clientY);
   }, touchOpts);
   canvas.addEventListener('touchmove', e => {
-    e.preventDefault();
+    if (e.cancelable) e.preventDefault();
     const t = findTouch(e.changedTouches);
     if (t && !app.simMode) setTouch(t.clientX, t.clientY);
   }, touchOpts);
   function endTouch(e) {
-    e.preventDefault();
+    if (e.cancelable) e.preventDefault();
     if (activeTouch !== null && !findTouch(e.touches)) releaseInput();
   }
   canvas.addEventListener('touchend', endTouch, touchOpts);

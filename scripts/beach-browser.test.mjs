@@ -5,7 +5,7 @@ import {chromium} from 'playwright';
 test('one-finger Beach City crossing, return, pier, cruise ship, space and Rush', {timeout:240000}, async()=>{
   const browser=await chromium.launch(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
   try {
-    for(const [width,height] of [[390,844],[1024,768]]) {
+    for(const [width,height] of [[390,844],[1024,768],[320,568],[568,320]]) {
       const page=await browser.newPage({offline:true,hasTouch:true,viewport:{width,height}});
       const errors=[];
       page.on('pageerror',e=>{errors.push(e.message); console.error(e);});
@@ -84,12 +84,24 @@ test('one-finger Beach City crossing, return, pier, cruise ship, space and Rush'
         }
       });
       assert.deepEqual(await page.evaluate(()=>[__app.G.theme,__app.resultsOpen,localStorage.getItem('twisty-loop-v1')]),['beach',true,null]);
-      await tap('#play-again');
-      await page.evaluate(()=>step());
-      assert.equal(await page.evaluate(()=>__app.G.theme),'beach');
+      await shot('results');
+      assert.match(await page.locator('#next-world').textContent(),/Next · |Collection complete/);
+      assert.equal(await page.locator('#play-again').textContent(),'Replay Beach City');
+      assert.match(await page.locator('#beach-campaign').textContent(),/Farm city.*unlock/i);
+      assert.ok(await page.evaluate(()=>['play-again','results-home','beach-campaign'].every(id=>{
+        const el=document.getElementById(id),r=el.getBoundingClientRect();
+        return r.height>=44 && r.left>=0 && r.right<=innerWidth && r.bottom<=innerHeight &&
+          el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+      })));
+      const farm=width===320||width===1024;
+      await tap(farm?'#beach-campaign':'#play-again');
+      await page.evaluate(()=>step(3));
+      assert.deepEqual(await page.evaluate(()=>[__app.G.theme,__app.resultsOpen,__app.unlocked,__app.G.tick>0]),[farm?null:'beach',false,0,true]);
       await page.reload();
       await choose(true);
       await page.evaluate(()=>step(1,61000));
+      await shot('rush-results');
+      assert.match(await page.locator('#rush-again').textContent(),/Replay Beach/);
       await tap('#rush-again');
       assert.deepEqual(await page.evaluate(()=>[__app.G.theme,__app.G.levelT,__app.G.levelLimit]),['beach',0,60]);
       assert.deepEqual(errors,[]);

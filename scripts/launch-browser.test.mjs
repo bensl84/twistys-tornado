@@ -12,7 +12,7 @@ test('production beach shortcut, first wave, retry and original unlocks offline'
  const dir=await mkdtemp(join(tmpdir(),'twisty-menu-'));
  try{
   const packaged=join(dir,'index.html');await writeFile(packaged,build('ios'));
-  for(const [width,height,ios,rush] of [[320,568,false,false],[568,320,true,true],[390,844,true,false],[1024,768,false,true],[844,390,false,false],[375,667,true,false]]){
+  for(const [width,height,ios,rush] of [[320,568,false,false],[568,320,true,true],[390,844,true,false],[1024,768,false,true],[844,390,false,false],[375,667,true,false],[375,667,false,false]]){
     const p=await browser.newPage({isMobile:true,hasTouch:true,offline:true,viewport:{width,height}});
     const errors=[],network=[];
     p.on('pageerror',e=>errors.push(String(e)));
@@ -46,10 +46,31 @@ test('production beach shortcut, first wave, retry and original unlocks offline'
     assert.match(await p.locator('#pickup-hint').textContent(),/waves/);
     const client=await p.context().newCDPSession(p);
     const drag=(type,y)=>client.send('Input.dispatchTouchEvent',{type,touchPoints:y?[{x:width/2,y:height*y}]:[]});
+    const late=width===375 || width===568;
+    if(late) {
+      await p.evaluate(delay=>{
+        window.cues=[];
+        new MutationObserver(()=>cues.push(document.querySelector('#shore-status').textContent))
+          .observe(document.querySelector('#shore-status'),{childList:true});
+        step(1,delay);
+      },width===375&&!ios?45000:22000);
+      assert.equal(await p.locator('#pickup-hint').isVisible(),false);
+    }
     await drag('touchStart',.24);
     await p.evaluate(()=>step(25));await shot('wet');
     assert.equal(await p.evaluate(()=>__app.G.wet),true);
     assert.match(await p.locator('#pickup-hint').textContent(),/flood/);
+    if(late) {
+      await drag('touchMove',.84);
+      await p.evaluate(()=>step(2));
+      await drag('touchEnd');
+      await p.evaluate(()=>step(6));
+      assert.deepEqual(await p.evaluate(()=>[__app.G.finger.down,__app.G.wet]),[false,true]);
+      assert.match(await p.locator('#shore-status').textContent(),/Pull down and hold/);
+      assert.ok(await p.locator('#pickup-hint').isVisible());
+      await shot('released');
+      await drag('touchStart',.84);
+    }
     // A single downward move with a held finger should cross the shore.
     // Re-sending points as the camera follows can mask a missed return.
     await drag('touchMove',.84);
@@ -58,12 +79,27 @@ test('production beach shortcut, first wave, retry and original unlocks offline'
     await drag('touchEnd');
     await shot('flood');
     assert.ok(await p.evaluate(()=>__app.G.waveNumber===1&&__app.G.flood>0));
+    assert.match(await p.locator('#pickup-hint').textContent(),/Wave swept|Flood!/);
+    assert.equal(await p.evaluate(()=>localStorage.getItem('twisty-shore-v1')),'1');
+    if(late) {
+      assert.deepEqual(await p.evaluate(()=>cues.filter(Boolean).map(text=>text.split('!')[0])),['Waterspout','Flood']);
+      await p.evaluate(()=>step(55));
+      assert.equal(await p.locator('#pickup-hint').isVisible(),false);
+      assert.equal(await p.evaluate(()=>cues.filter(Boolean).length),2);
+    }
     const finds=await p.evaluate(()=>localStorage.getItem('twisty-book-v1'));
     assert.ok(finds);
     await tap(ios?'#ios-pause':'#web-pause');
     if(ios)await p.evaluate(()=>document.dispatchEvent(new Event('twisty-retry')));
     else await tap('#retry-run');
     assert.deepEqual(await p.evaluate(()=>[__app.G.theme,!!__app.G.rush,__app.G.levelT,__app.G.hits,__app.G.finger.down,__app.G.waveNumber,localStorage.getItem('twisty-book-v1')]),['beach',rush,0,0,false,0,finds]);
+    await p.evaluate(()=>step(3));
+    assert.equal(await p.locator('#pickup-hint').isVisible(),false);
+    await p.reload();
+    await tap('#play-beach');
+    await p.evaluate(()=>step(4));
+    assert.equal(await p.locator('#pickup-hint').isVisible(),false);
+    assert.equal(await p.locator('#shore-status').textContent(),'');
     await p.reload();
     assert.equal(await p.evaluate(()=>__app.unlocked),0);
     assert.match(await p.locator('#beach-status').textContent(),/finds/);

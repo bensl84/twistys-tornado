@@ -26,7 +26,7 @@ function createGame(seed, stageId, colorId, timerMode, theme) {
     stage: stageId, stageDef: ST, colorId: colorId || 'blue',
     theme: stageId === 'town' && (theme === 'beach' || theme === 'all' || TUNING.THEMES[theme]) ? theme : null,
     objs: ST.generate(seed, stageId === 'town' ? theme : null),
-    wet:false, water:0, soak:0, flood:0, sweeps:0, waveRadius:0,
+    wet:false, water:0, soak:0, flood:0, sweeps:0, waveRadius:0, waveNumber:0, waveCaught:0,
     power: ST.startPower(), tier: 1,
     pos: { x: sp[0], z: sp[1] }, vel: { x: 0, z: 0 }, acc: { x: 0, z: 0 }, heading: 0, speed: 0,
     finger: { down: false, x: 0, z: 0 },       // ground-plane target
@@ -46,6 +46,7 @@ function createGame(seed, stageId, colorId, timerMode, theme) {
   };
   G.massStats={totalMass:G.objs.reduce((sum,o)=>sum+objectMass(o),0),consumedMass:0};
   G.camDist = G.camDistTarget = TUNING.CAM_DIST0 + G.power * TUNING.CAM_DIST_K;
+  if(G.theme==='beach') G.wheel=G.objs.find(o=>o.type.id==='wheel');
   G.goalId = ST.goal; G.goalRef = G.objs.find(o => o.type.id === ST.goal) || null; G.goalSize = ST.byId[ST.goal].size;
   { const tm = TUNING.LEVEL_TIMERS[G.timerMode]; G.levelLimit = stageId === 'town' ? tm.town : tm.space; }
   G.focus.x = G.pos.x; G.focus.z = G.pos.z;
@@ -197,6 +198,7 @@ function stepGame(G, clockSeconds = DT) {
       if (d < pullR + o.foot) beginAbsorb(G, o, d);
       else if (G.sweeps && d < G.waveRadius + o.foot && o.z >= shoreline(o.x) && o!==G.goalRef) {
         G.sweeps--;
+        G.waveCaught++;
         o.assisted=true;
         beginAbsorb(G,o,d);
       }
@@ -377,6 +379,7 @@ function stepShore(G,dt) {
     G.wet=false;
     if(G.soak>=.18) {
       G.flood=1.6;
+      G.waveNumber++; G.waveCaught=0;
       G.sweeps=8;
     }
     G.soak=0;

@@ -53,7 +53,7 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
 <!--#ios-->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:">
 <!--#end-->
-<meta name="twisty-build" content="2026-12-28-twisty-v31-beach">
+<meta name="twisty-build" content="2026-12-31-twisty-v32-coast">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <!--#web-->
 <meta name="apple-itunes-app" content="app-id=6838067563">
@@ -76,6 +76,7 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
 <!--#ios-->
 <!--#include ios.css-->
 <!--#end-->
+<!--#include launch.css-->
 </style>
 </head>
 <body>
@@ -86,6 +87,7 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
   <h2 id="rush-title">Time’s up!</h2>
   <strong id="rush-final"></strong>
   <p id="rush-record"></p><p id="rush-stats"></p><p id="rush-earned"></p>
+  <button type="button" class="equip-reward" id="rush-equip" hidden></button>
   <div class="game-actions">
     <button id="rush-home" type="button">Back to start</button>
     <button class="primary-action" id="rush-again" type="button">Try again</button>
@@ -99,12 +101,13 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
       <button type="button" class="book-link" id="results-book">
         <span aria-hidden="true">📖</span><span id="run-discoveries">Collection book</span>
       </button>
+      <button type="button" class="equip-reward" id="result-equip" hidden></button>
       <div id="result-stars" aria-label="Levels played and finished before the clock"></div>
       <div class="result-row"><h2>Tornado</h2><span id="result-tornado-time" class="time">0:00</span><span class="mass-label">Town mass consumed</span><span id="result-tornado-mass" class="mass">0.0%</span></div>
       <div class="result-row"><h2>Black hole</h2><span id="result-blackhole-time" class="time">0:00</span><span class="mass-label">Game-universe mass consumed</span><span id="result-blackhole-mass" class="mass">0.0%</span></div>
       <div class="result-row"><h2>Total</h2><span id="result-total-time" class="time">0:00</span><span class="mass-label">Combined consumption score</span><span id="result-total-mass" class="mass">0.0%</span></div>
 <!--#web-->
-      <a class="ios-download" href="https://apps.apple.com/us/app/twistys-tornado/id6838067563" target="_blank" rel="noopener noreferrer">Get Twisty’s free on iPhone &amp; iPad ↗</a>
+      <a class="ios-download" href="https://apps.apple.com/us/app/twistys-tornado/id6838067563" target="_blank" rel="noopener noreferrer">Get Twisty’s on iPhone &amp; iPad ↗</a>
 <!--#end-->
       <div id="result-levels"><h2 id="result-levels-title">Level times</h2><table><thead><tr><th>Level</th><th>This run</th><th>Best</th></tr></thead><tbody id="result-levels-body"></tbody></table></div>
       <p id="result-clock-help"></p>
@@ -124,6 +127,7 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
 <div id="map-note" class="hidden">An illustrated universe • Sizes, distances and orbits are simplified for play • Tap ◎ to return</div>
 <div id="start" aria-label="Pick a tornado color to start">
   <h1 class="game-title">Twisty’s Tornado</h1>
+<!--#include beach-card.html-->
   <div id="start-tools">
   <button type="button" id="world-book" class="book-link" aria-haspopup="dialog">
     <span id="world-choice"></span><span class="book-caption">Worlds &amp; collection book ›</span>
@@ -157,6 +161,7 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
   <h2 id="pause-title">Game paused</h2>
   <div class="game-actions">
     <button id="resume-game" class="primary-action" type="button" autofocus>Resume</button>
+    <button id="retry-run" type="button">Start over</button>
     <button id="end-run" type="button">End this run</button>
   </div>
 </dialog>
@@ -217,6 +222,7 @@ const TornadoGame = (() => {
 //#include game/powers.js
 //#include game/rush.js
 //#include game/skins.js
+//#include game/shore-guide.js
 //#include game/11-app.js
 return { boot, beginRush, rushDay, TUNING, TYPES, GRAPHICS, makeGeometryBuilders, roundedBoxGeometry, generateWorld, createGame, stepGame, screenToGround, createRunStats, advanceRunTime, summarizeRun, formatDuration, formatPercent, finishAbsorb, checkTierUps, startSuperSize, timeUp, themeForLoop, themeInfo, themeScatter };
 })();

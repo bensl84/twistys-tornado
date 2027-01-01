@@ -123,3 +123,18 @@ test('Beach clock and original four stages still complete on all timers',()=>{
     assert.equal(stage,'town');
   }
 });
+
+test('the marina keeps the pier and cruise ship channel clear on different layouts',()=>{
+  for(const seed of [1,2,3,4,5,20270101]){
+    const g=game.createGame(seed,'town','blue','normal','beach');
+    const fleet=g.objs.filter(o=>o.type.id==='yacht'||o.type.id==='catamaran');
+    assert.ok(fleet.length>75);
+    assert.ok(g.wheel && g.wheel.z<0);
+    assert.equal(g.goalRef.type.id,'cruise');
+    for(const o of fleet){
+      assert.ok(Math.abs(o.x+12)>12 || o.z < -40);
+      assert.ok(Math.hypot(o.x-g.goalRef.x,o.z-g.goalRef.z)>17);
+      assert.ok(o.x<=1 || o.x>=23 || o.z>=-14 || o.z<=-54);
+    }
+  }
+});

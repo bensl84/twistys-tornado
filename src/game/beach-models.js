@@ -106,12 +106,12 @@ function beachModels(THREE, push, merge, T) {
       return merge();
     },
     yacht:()=>vessel(13,2), cruise:()=>vessel(24,4),
-    wheel() {
+    wheel(animated=false) {
       for(const side of [-1,1]) {
         box(.56,11,.72,0xec334a,side*2.45,5,.5,side*.46);
         push(new THREE.TorusGeometry(7.6,.24,6,48),side===1?sun:0xf53562,T(0,9,side*.9));
       }
-      for(let i=0;i<12;i++) {
+      if(!animated) for(let i=0;i<12;i++) {
         const a=i*TAU/12, x=7.6*Math.cos(a), y=9+7.6*Math.sin(a);
         box(7.7,.22,.28,white,x/2,(9+y)/2,0,a);
         box(1.72,1.23,2.2,BEACH_TYPES[0].colors[i%5],x,y-.5,0);

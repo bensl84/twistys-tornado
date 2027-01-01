@@ -2,6 +2,35 @@ import XCTest
 
 final class TwistyUITests: XCTestCase {
     @MainActor
+    func testBeachCityAndQuickRetry() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        let play = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Play Beach City")).firstMatch
+        XCTAssertTrue(play.waitForExistence(timeout: 35), app.debugDescription)
+        XCTAssertTrue(play.isHittable)
+        screenshot("Production launch", app)
+        play.tap()
+        let pause = app.buttons["Pause game"]
+        XCTAssertTrue(pause.waitForExistence(timeout: 15))
+        let stage = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Beach City")).firstMatch
+        XCTAssertTrue(stage.waitForExistence(timeout: 10), app.debugDescription)
+        let center = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.66))
+        let sea = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.19))
+        center.press(forDuration: 0.1, thenDragTo: sea, withVelocity: .slow, thenHoldForDuration: 1.2)
+        screenshot("Beach shoreline", app)
+        pause.tap()
+        let menu = app.alerts["Game paused"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 8))
+        menu.buttons["Start over"].tap()
+        XCTAssertTrue(menu.waitForNonExistence(timeout: 8))
+        XCTAssertTrue(stage.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Drag into the waves")).firstMatch.waitForExistence(timeout: 8), app.debugDescription)
+        screenshot("Beach retry", app)
+        endActiveRun(app)
+    }
+
+    @MainActor
     func testRushAndSkins() {
         continueAfterFailure = false
         let app = XCUIApplication()

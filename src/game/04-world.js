@@ -176,21 +176,24 @@ function populateBeach(add, rnd) {
     loose('parasol',x,23.1); loose('surfboard',x,20.6); loose('jetski',x,15);
   }
   // Broad strands of ascending sizes instead of inland streets.
+  // A clear stretch around the pier gives the wheel room to read at F4.
+  const pierLane=x=>Math.abs(x+12)<7.8;
   for (let i=-42; i<=42; i++) {
     const x=22+i*9, z=shoreline(x);
-    if (Math.abs(x+12)<7) continue;
+    if (pierLane(x)) continue;
     for (let j=0;j<12;j++) {
       const u=x+rnd()*8-4, v=z+rnd()*22-11;
-      if(Math.abs(u-22)>4) loose(pick(small),u,v);
+      if(Math.abs(u-22)>4 && !pierLane(u)) loose(pick(small),u,v);
     }
     if (i) {
       loose('parasol',x,z+2); loose('parasol',x+3,z+6);
-      loose('jetski',x-2,z-6); loose('jetski',x+2,z-10);
+      loose('jetski',x-1+rnd()*2,z-4-rnd()*6);
+      if(rnd()<.55) loose('jetski',x+2,z-11-rnd()*2);
     }
     loose('palm',x+2,33);
     if(i) add(i%3 ? 'kiosk' : 'lifeguard',x-2,30,Math.PI);
     add('kiosk',x,42,Math.PI);
-    if(i%2 && Math.abs(x+12)>10) add('catamaran',x+rnd()*5,z-18-rnd()*6,rnd()*2-1);
+
   }
   for(let ix=-17; ix<=17; ix++) {
     const x=ix*22;
@@ -198,22 +201,37 @@ function populateBeach(add, rnd) {
       const z=54+j*29;
       if(j===0 || rnd()<.68) add('hotel',x,z+(j?rnd()*10:0),Math.PI,.76+rnd()*.33);
       loose('palm',x+7,z-6); loose('lifeguard',x+11,z+8);
-      const sea=-30-j*31;
-      if(Math.abs(x+12)<21 && sea>-60) continue;
-      if(Math.abs(x-22)<26 && Math.abs(sea+68)<19) continue;
-      // Leave open water and cluster larger craft along curved lanes.
-      const offset=6*Math.sin(ix*.6+j)+rnd()*7;
-      if (rnd()<.48 || (j===0 && Math.abs(x)<65)) {
-        add(rnd()<.33?'catamaran':'yacht',x+rnd()*9-4,sea-offset,rnd()*2.8-1.4);
-      }
-      loose('jetski',x+9,sea-6);
     }
   }
-  // Pier shops flank an open center aisle leading to the wheel.
-  for(let z=30;z>=-12;z-=6) {
-    for(const x of [-15,-9]) add('kiosk',x,z,Math.PI/2);
-    loose('float',-12,z);
+
+  // Anchor a few coves along the coast. Arrange loose flotillas on different
+  // headings, reserving an open channel from the pier to the cruise ship.
+  const berths=[{x:22,z:-68,r:17}];
+  function moor(id,x,z,heading) {
+    const r=id==='yacht'?7.5:id==='catamaran'?4.8:1.75;
+    if(z>2 || (Math.abs(x+12)<12+r && z>-40-r) ||
+       (z<-14 && z>-54 && x>1 && x<23) ||
+       berths.some(b=>(x-b.x)**2+(z-b.z)**2<(r+b.r)**2))return;
+    if(add(id,x,z,heading))berths.push({x,z,r});
   }
+  for(const [x,z,a] of [[10,-5,.4],[34,-2,-.7],[-32,-11,1.2],[33,-25,.28],[-29,-40,-.55],[6,-56,.7]])
+    moor(z<-15?'yacht':'catamaran',x,z,a);
+  for(let i=0;i<80;i++) {
+    const x=rnd()*780-390, z=-10-rnd()*193, a=rnd()*TAU;
+    for(let j=0;j<6;j++) {
+      const bearing=rnd()*TAU, r=rnd()*34;
+      const id=j<2?'yacht':j===2?'catamaran':'jetski';
+      moor(id,x+Math.cos(bearing)*r,z+Math.sin(bearing)*r,a+rnd()*.85-.42);
+    }
+  }
+  for(let i=0;i<55;i++) moor('catamaran',rnd()*760-380,-2-rnd()*19,rnd()*TAU);
+
+  // Stagger the stands. The line of rings ends at the boarding platform.
+  for(const [x,z] of [[-15,29],[-9,24],[-15,14],[-9,11],[-15,1],[-9,-6],[-15,-11]]) {
+    add('kiosk',x,z,Math.PI/2);
+    loose('parasol',x,z+3);
+  }
+  for(let z=32;z>=-16;z-=3) loose('float',-12+.65*Math.cos(z*.24),z);
   add('wheel',-12,-27,0);
   add('cruise',22,-68,-.21);
 }

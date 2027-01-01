@@ -50,7 +50,7 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
 <head>
 <meta charset="utf-8">
 <title>Twisty’s Tornado</title>
-<meta name="twisty-build" content="2026-12-28-twisty-v31-beach">
+<meta name="twisty-build" content="2026-12-31-twisty-v32-coast">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-itunes-app" content="app-id=6838067563">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -345,6 +345,89 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
 }
   .ios-download { display:flex; align-items:center; justify-content:center; min-height:44px; margin:12px 0; padding:0 10px; border-radius:14px; background:#203f4c; color:#b5efca; text-align:center; font-size:15px; font-weight:700; touch-action:manipulation; }
   .ios-download:focus-visible { outline:3px solid #ffd447; outline-offset:3px; }
+/* The beach is a one-tap alternative to the selected campaign town. */
+#start {
+  background:linear-gradient(173deg,#071f33d9,#073247ab 63%,#071e2cef);
+  gap:clamp(10px,2.2vmin,20px); padding-block:max(18px,env(safe-area-inset-top)) calc(68px + env(safe-area-inset-bottom));
+}
+#start .game-title { font-size:clamp(30px,8.5vmin,62px); letter-spacing:-.045em; font-weight:900; }
+#play-beach {
+  position:relative; display:flex;align-items:center; overflow:hidden;
+  border-radius:25px; border:2px solid #8cf5e7;
+  background:#063450; width:min(91vw,490px); aspect-ratio:400/156;
+  padding:0; box-shadow:0 5px 0 #05263c,0 10px 23px #01182877;
+  color:#fffcf2; cursor:pointer; font:inherit; text-align:left;
+  touch-action:manipulation; -webkit-tap-highlight-color:transparent;
+}
+#play-beach:active {transform:translateY(3px); box-shadow:0 2px 0 #05263c}
+#play-beach:focus-visible {outline:4px solid #ffd558;outline-offset:4px}
+#start .shore-art {position:absolute; inset:0; width:100%;height:100%;pointer-events:none;}
+.beach-copy { position:relative; padding-left:5%; display:grid; justify-items:start; gap:4px }
+.beach-copy strong {font-size:clamp(23px,7.1vw,36px);letter-spacing:-.04em;font-weight:900;line-height:1.05}
+#beach-status { color:#a6fff1; font-size:clamp(13px,3.65vw,17px);font-weight:650; }
+.beach-action {display:block;margin-top:5px;padding:.54em 1em;border-radius:20px;font-weight:800;font-size:clamp(14px,3.7vw,18px);line-height:1;background:#ffda59;color:#122739}
+#start-tools {width:min(91vw,490px);gap:8px;}
+#world-book {flex:1;min-width:0;flex-direction:column;gap:1px}
+#skins-open {min-width:30%}
+#start .row {gap:clamp(9px,3vw,21px); flex-wrap:nowrap}
+#start .disc {width:clamp(45px,14.4vmin,78px);height:clamp(45px,14.4vmin,78px)}
+#start .start-instruction {font-size:clamp(15px,4vmin,20px);margin-top:4px}
+#timer-pick {gap:5px;flex-wrap:nowrap}
+#timer-pick button {padding:7px clamp(6px,2.2vmin,14px);min-height:44px;gap:4px}
+#timer-summary {margin:0}
+#pause-menu .game-actions {grid-template-columns:1fr 1fr}
+#end-run {grid-column:1/-1}
+#pickup-hint.shore span {color:#c0fff6;border-color:#63e5dc;box-shadow:0 4px 16px #06263855}
+#pickup-hint.shore.reward span{background:#ffdc66;color:#132934;border-color:#fff2c2}
+#start:not(.hidden) ~ #rotate {display:none}
+@media(max-width:430px) {
+  #timer-pick button {font-size:14px;padding-inline:8px}
+  #timer-pick .clock {display:none}
+}
+@media(max-width:350px) {
+  #start .game-title {font-size:27px}
+  #timer-pick button {font-size:13px; padding-inline:6px}
+  #start .book-caption {font-size:11px}
+  #start-tools .book-link {font-size:13px;padding-inline:5px}
+  #start #ios-privacy {position:absolute}
+}
+@media(max-height:650px) {
+  #start {gap:9px}
+  #start .game-title {font-size:28px}
+  #start #play-beach {width:min(88vw,344px)}
+  .beach-copy strong {font-size:24px}
+  #beach-status,.beach-action {font-size:14px}
+}
+@media(min-width:500px) and (max-height:510px) {
+  #start { display:grid; grid-template-columns:minmax(180px,302px) minmax(246px,355px);
+    grid-template-rows:auto auto auto auto;justify-items:center;align-content:center;
+    padding: max(6px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) calc(50px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+    gap:7px 16px;}
+  #start .game-title {grid-column:1;grid-row:1;font-size:clamp(20px,4vw,26px)}
+  #start #play-beach {grid-column:1;grid-row:2/5;width:100%;align-self:start;border-radius:17px}
+  #start-tools {grid-column:2;grid-row:1;width:100%; gap:4px}
+  #start-tools .book-link {font-size:12px;padding:3px 5px;min-height:44px}
+  #start-tools .book-caption {font-size:10px}
+  #start .start-instruction {grid-column:2;grid-row:2; margin:0;font-size:14px}
+  #start .row {grid-column:2;grid-row:3;gap:5px}
+  #start .disc {width:44px;height:44px}
+  #timer-pick {grid-column:2;grid-row:4;gap:3px}
+  #timer-pick button {padding-inline:6px;font-size:12px}
+  #timer-pick .clock {display:none}
+  #timer-summary {grid-column:1/-1;grid-row:5;font-size:12px}
+  .beach-copy strong {font-size:clamp(16px,3.7vw,23px)}
+  .beach-action,#beach-status {font-size:12px}
+  .beach-action {margin-top:1px}
+}
+.equip-reward { background:#0e474b;color:#c3fff0;font:700 15px system-ui; border:1px solid #88ead7; min-height:44px; padding:7px 12px; border-radius:16px; margin:0 0 12px; cursor:pointer; width:100% }
+.equip-reward:disabled {color:#ffe787;border-color:transparent}
+#start button { -webkit-tap-highlight-color:transparent; }
+@media(max-height:400px) {
+  #rush-results { padding:8px 15px; max-height:calc(100dvh - 30px); overflow-y:auto; touch-action:pan-y }
+  #rush-results #rush-final {font-size:30px}
+  #rush-results :is(p,h2,.equip-reward) {margin-block:3px}
+  #rush-results .game-actions button {min-height:44px}
+}
 </style>
 </head>
 <body>
@@ -355,6 +438,7 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
   <h2 id="rush-title">Time’s up!</h2>
   <strong id="rush-final"></strong>
   <p id="rush-record"></p><p id="rush-stats"></p><p id="rush-earned"></p>
+  <button type="button" class="equip-reward" id="rush-equip" hidden></button>
   <div class="game-actions">
     <button id="rush-home" type="button">Back to start</button>
     <button class="primary-action" id="rush-again" type="button">Try again</button>
@@ -368,11 +452,12 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
       <button type="button" class="book-link" id="results-book">
         <span aria-hidden="true">📖</span><span id="run-discoveries">Collection book</span>
       </button>
+      <button type="button" class="equip-reward" id="result-equip" hidden></button>
       <div id="result-stars" aria-label="Levels played and finished before the clock"></div>
       <div class="result-row"><h2>Tornado</h2><span id="result-tornado-time" class="time">0:00</span><span class="mass-label">Town mass consumed</span><span id="result-tornado-mass" class="mass">0.0%</span></div>
       <div class="result-row"><h2>Black hole</h2><span id="result-blackhole-time" class="time">0:00</span><span class="mass-label">Game-universe mass consumed</span><span id="result-blackhole-mass" class="mass">0.0%</span></div>
       <div class="result-row"><h2>Total</h2><span id="result-total-time" class="time">0:00</span><span class="mass-label">Combined consumption score</span><span id="result-total-mass" class="mass">0.0%</span></div>
-      <a class="ios-download" href="https://apps.apple.com/us/app/twistys-tornado/id6838067563" target="_blank" rel="noopener noreferrer">Get Twisty’s free on iPhone &amp; iPad ↗</a>
+      <a class="ios-download" href="https://apps.apple.com/us/app/twistys-tornado/id6838067563" target="_blank" rel="noopener noreferrer">Get Twisty’s on iPhone &amp; iPad ↗</a>
       <div id="result-levels"><h2 id="result-levels-title">Level times</h2><table><thead><tr><th>Level</th><th>This run</th><th>Best</th></tr></thead><tbody id="result-levels-body"></tbody></table></div>
       <p id="result-clock-help"></p>
       <p class="note">Mass is estimated from object size in this game, not real-world measurements. The three space stages count equally; the combined score averages the town and universe percentages. Time excludes overviews, background time and the ending animation.</p>
@@ -391,6 +476,41 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
 <div id="map-note" class="hidden">An illustrated universe • Sizes, distances and orbits are simplified for play • Tap ◎ to return</div>
 <div id="start" aria-label="Pick a tornado color to start">
   <h1 class="game-title">Twisty’s Tornado</h1>
+  <button id="play-beach" type="button" aria-label="Play Beach City" aria-describedby="beach-status">
+    <svg class="shore-art" viewBox="0 0 400 156" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#4adce0"/><stop offset=".64" stop-color="#ffdb8b"/></linearGradient>
+        <linearGradient id="lagoon" x2="0" y2="1"><stop stop-color="#087fa5"/><stop offset="1" stop-color="#33ebce"/></linearGradient>
+        <linearGradient id="shade"><stop stop-color="#032942"/><stop offset=".43" stop-color="#063450"/><stop offset=".77" stop-color="#033956" stop-opacity="0"/></linearGradient>
+        <g id="cabin"><rect x="-6" y="-46" width="12" height="10" rx="3" fill="#f44e4b"/><path d="M-5-42H5" stroke="#54294a" stroke-width="4"/><path d="M-7-46H7" stroke="#fff2ce" stroke-width="3"/></g>
+        <g id="spoke" stroke="#fff5bd" stroke-width="2"><path d="M0-40V40M-40 0H40"/></g>
+      </defs>
+      <path fill="url(#sky)" d="M0 0H400V156H0z"/>
+      <circle fill="#fff3a6" cx="252" cy="68" r="33"/>
+      <path fill="#fff7d3" d="M177 55q5-12 21-7q12-25 29-5q19-3 21 12M353 43q2-12 16-10q15-19 30-1l10 11"/>
+      <path fill="#399495" d="M155 101l61-30 41 14 38-9 31 4 74-27v53"/>
+      <path fill="url(#lagoon)" d="M0 97H400V156H0z"/>
+      <path stroke="#b3fff0" fill="none" stroke-width="2" d="M193 118h83m-45-12h54m42 15h31m-74 9h36m22-20h68"/>
+      <path fill="#ffd790" stroke="#fffbd0" stroke-width="5" d="M140 171q61-72 148-30t120-17v48"/>
+      <g transform="translate(329 54) rotate(-8)">
+        <circle r="41" fill="#e9514d" fill-opacity=".14" stroke="#de3547" stroke-width="6"/>
+        <circle r="36" fill="none" stroke="#ffb524" stroke-width="3"/>
+        <use href="#spoke"/><use href="#spoke" transform="rotate(30)"/><use href="#spoke" transform="rotate(60)"/>
+        <g fill="none" stroke="#863854" stroke-width="5"><path d="M-28 51L0 0L13 56"/></g>
+        <circle fill="#ffce38" r="8" stroke="#fffbd2" stroke-width="3"/>
+        <use href="#cabin"/><use href="#cabin" transform="rotate(30)"/><use href="#cabin" transform="rotate(60)"/><use href="#cabin" transform="rotate(90)"/><use href="#cabin" transform="rotate(120)"/><use href="#cabin" transform="rotate(150)"/><use href="#cabin" transform="rotate(180)"/><use href="#cabin" transform="rotate(210)"/><use href="#cabin" transform="rotate(240)"/><use href="#cabin" transform="rotate(270)"/><use href="#cabin" transform="rotate(300)"/><use href="#cabin" transform="rotate(330)"/>
+      </g>
+      <path d="M282 103h130M289 105v10m22-9v10m23-10v9m24-10v10m22-10v10" stroke="#793b46" stroke-width="6"/>
+      <path d="M281 101h120" stroke="#ffb248" stroke-width="4"/>
+      <g transform="translate(260 94) rotate(11)">
+        <ellipse rx="27" ry="5" cy="27" fill="#fbffff" opacity=".84"/>
+        <path d="M-37-55Q12-14-4 28L5 27Q2-12 34-61Z" fill="#1671ad"/>
+        <path d="M-39-58q25 12 74-4M-28-43q28 8 53-5M-17-27q18 6 36-7M-9-14q9 4 22-4M-5-2q4 3 14-3M-4 9q6 2 11-3" stroke="#e4ffff" stroke-width="6" stroke-linecap="round" fill="none"/>
+      </g>
+      <path fill="url(#shade)" d="M0 0H400V156H0z"/>
+    </svg>
+    <span class="beach-copy"><strong>Beach City</strong><span id="beach-status"></span><span class="beach-action" id="beach-action">▶ Play now</span></span>
+  </button>
   <div id="start-tools">
   <button type="button" id="world-book" class="book-link" aria-haspopup="dialog">
     <span id="world-choice"></span><span class="book-caption">Worlds &amp; collection book ›</span>
@@ -418,6 +538,7 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
   <h2 id="pause-title">Game paused</h2>
   <div class="game-actions">
     <button id="resume-game" class="primary-action" type="button" autofocus>Resume</button>
+    <button id="retry-run" type="button">Start over</button>
     <button id="end-run" type="button">End this run</button>
   </div>
 </dialog>
@@ -921,12 +1042,12 @@ function beachModels(THREE, push, merge, T) {
       return merge();
     },
     yacht:()=>vessel(13,2), cruise:()=>vessel(24,4),
-    wheel() {
+    wheel(animated=false) {
       for(const side of [-1,1]) {
         box(.56,11,.72,0xec334a,side*2.45,5,.5,side*.46);
         push(new THREE.TorusGeometry(7.6,.24,6,48),side===1?sun:0xf53562,T(0,9,side*.9));
       }
-      for(let i=0;i<12;i++) {
+      if(!animated) for(let i=0;i<12;i++) {
         const a=i*TAU/12, x=7.6*Math.cos(a), y=9+7.6*Math.sin(a);
         box(7.7,.22,.28,white,x/2,(9+y)/2,0,a);
         box(1.72,1.23,2.2,BEACH_TYPES[0].colors[i%5],x,y-.5,0);
@@ -1423,21 +1544,24 @@ function populateBeach(add, rnd) {
     loose('parasol',x,23.1); loose('surfboard',x,20.6); loose('jetski',x,15);
   }
   // Broad strands of ascending sizes instead of inland streets.
+  // A clear stretch around the pier gives the wheel room to read at F4.
+  const pierLane=x=>Math.abs(x+12)<7.8;
   for (let i=-42; i<=42; i++) {
     const x=22+i*9, z=shoreline(x);
-    if (Math.abs(x+12)<7) continue;
+    if (pierLane(x)) continue;
     for (let j=0;j<12;j++) {
       const u=x+rnd()*8-4, v=z+rnd()*22-11;
-      if(Math.abs(u-22)>4) loose(pick(small),u,v);
+      if(Math.abs(u-22)>4 && !pierLane(u)) loose(pick(small),u,v);
     }
     if (i) {
       loose('parasol',x,z+2); loose('parasol',x+3,z+6);
-      loose('jetski',x-2,z-6); loose('jetski',x+2,z-10);
+      loose('jetski',x-1+rnd()*2,z-4-rnd()*6);
+      if(rnd()<.55) loose('jetski',x+2,z-11-rnd()*2);
     }
     loose('palm',x+2,33);
     if(i) add(i%3 ? 'kiosk' : 'lifeguard',x-2,30,Math.PI);
     add('kiosk',x,42,Math.PI);
-    if(i%2 && Math.abs(x+12)>10) add('catamaran',x+rnd()*5,z-18-rnd()*6,rnd()*2-1);
+
   }
   for(let ix=-17; ix<=17; ix++) {
     const x=ix*22;
@@ -1445,22 +1569,37 @@ function populateBeach(add, rnd) {
       const z=54+j*29;
       if(j===0 || rnd()<.68) add('hotel',x,z+(j?rnd()*10:0),Math.PI,.76+rnd()*.33);
       loose('palm',x+7,z-6); loose('lifeguard',x+11,z+8);
-      const sea=-30-j*31;
-      if(Math.abs(x+12)<21 && sea>-60) continue;
-      if(Math.abs(x-22)<26 && Math.abs(sea+68)<19) continue;
-      // Leave open water and cluster larger craft along curved lanes.
-      const offset=6*Math.sin(ix*.6+j)+rnd()*7;
-      if (rnd()<.48 || (j===0 && Math.abs(x)<65)) {
-        add(rnd()<.33?'catamaran':'yacht',x+rnd()*9-4,sea-offset,rnd()*2.8-1.4);
-      }
-      loose('jetski',x+9,sea-6);
     }
   }
-  // Pier shops flank an open center aisle leading to the wheel.
-  for(let z=30;z>=-12;z-=6) {
-    for(const x of [-15,-9]) add('kiosk',x,z,Math.PI/2);
-    loose('float',-12,z);
+
+  // Anchor a few coves along the coast. Arrange loose flotillas on different
+  // headings, reserving an open channel from the pier to the cruise ship.
+  const berths=[{x:22,z:-68,r:17}];
+  function moor(id,x,z,heading) {
+    const r=id==='yacht'?7.5:id==='catamaran'?4.8:1.75;
+    if(z>2 || (Math.abs(x+12)<12+r && z>-40-r) ||
+       (z<-14 && z>-54 && x>1 && x<23) ||
+       berths.some(b=>(x-b.x)**2+(z-b.z)**2<(r+b.r)**2))return;
+    if(add(id,x,z,heading))berths.push({x,z,r});
   }
+  for(const [x,z,a] of [[10,-5,.4],[34,-2,-.7],[-32,-11,1.2],[33,-25,.28],[-29,-40,-.55],[6,-56,.7]])
+    moor(z<-15?'yacht':'catamaran',x,z,a);
+  for(let i=0;i<80;i++) {
+    const x=rnd()*780-390, z=-10-rnd()*193, a=rnd()*TAU;
+    for(let j=0;j<6;j++) {
+      const bearing=rnd()*TAU, r=rnd()*34;
+      const id=j<2?'yacht':j===2?'catamaran':'jetski';
+      moor(id,x+Math.cos(bearing)*r,z+Math.sin(bearing)*r,a+rnd()*.85-.42);
+    }
+  }
+  for(let i=0;i<55;i++) moor('catamaran',rnd()*760-380,-2-rnd()*19,rnd()*TAU);
+
+  // Stagger the stands. The line of rings ends at the boarding platform.
+  for(const [x,z] of [[-15,29],[-9,24],[-15,14],[-9,11],[-15,1],[-9,-6],[-15,-11]]) {
+    add('kiosk',x,z,Math.PI/2);
+    loose('parasol',x,z+3);
+  }
+  for(let z=32;z>=-16;z-=3) loose('float',-12+.65*Math.cos(z*.24),z);
   add('wheel',-12,-27,0);
   add('cruise',22,-68,-.21);
 }
@@ -1564,7 +1703,7 @@ function createGame(seed, stageId, colorId, timerMode, theme) {
     stage: stageId, stageDef: ST, colorId: colorId || 'blue',
     theme: stageId === 'town' && (theme === 'beach' || theme === 'all' || TUNING.THEMES[theme]) ? theme : null,
     objs: ST.generate(seed, stageId === 'town' ? theme : null),
-    wet:false, water:0, soak:0, flood:0, sweeps:0, waveRadius:0,
+    wet:false, water:0, soak:0, flood:0, sweeps:0, waveRadius:0, waveNumber:0, waveCaught:0,
     power: ST.startPower(), tier: 1,
     pos: { x: sp[0], z: sp[1] }, vel: { x: 0, z: 0 }, acc: { x: 0, z: 0 }, heading: 0, speed: 0,
     finger: { down: false, x: 0, z: 0 },       // ground-plane target
@@ -1584,6 +1723,7 @@ function createGame(seed, stageId, colorId, timerMode, theme) {
   };
   G.massStats={totalMass:G.objs.reduce((sum,o)=>sum+objectMass(o),0),consumedMass:0};
   G.camDist = G.camDistTarget = TUNING.CAM_DIST0 + G.power * TUNING.CAM_DIST_K;
+  if(G.theme==='beach') G.wheel=G.objs.find(o=>o.type.id==='wheel');
   G.goalId = ST.goal; G.goalRef = G.objs.find(o => o.type.id === ST.goal) || null; G.goalSize = ST.byId[ST.goal].size;
   { const tm = TUNING.LEVEL_TIMERS[G.timerMode]; G.levelLimit = stageId === 'town' ? tm.town : tm.space; }
   G.focus.x = G.pos.x; G.focus.z = G.pos.z;
@@ -1735,6 +1875,7 @@ function stepGame(G, clockSeconds = DT) {
       if (d < pullR + o.foot) beginAbsorb(G, o, d);
       else if (G.sweeps && d < G.waveRadius + o.foot && o.z >= shoreline(o.x) && o!==G.goalRef) {
         G.sweeps--;
+        G.waveCaught++;
         o.assisted=true;
         beginAbsorb(G,o,d);
       }
@@ -1915,6 +2056,7 @@ function stepShore(G,dt) {
     G.wet=false;
     if(G.soak>=.18) {
       G.flood=1.6;
+      G.waveNumber++; G.waveCaught=0;
       G.sweeps=8;
     }
     G.soak=0;
@@ -2517,8 +2659,8 @@ function createCoast(THREE,scene) {
   const surface=new THREE.Mesh(new THREE.PlaneGeometry(3500,3500),sea);
   surface.rotation.x=-Math.PI/2; surface.receiveShadow=true; group.add(surface);
   const dummy=new THREE.Object3D(), color=new THREE.Color();
-  function batch(geo,n) {
-    const mesh=new THREE.InstancedMesh(geo,new THREE.MeshStandardMaterial(),n);
+  function batch(geo,n,material=new THREE.MeshStandardMaterial()) {
+    const mesh=new THREE.InstancedMesh(geo,material,n);
     mesh.frustumCulled=false;
     group.add(mesh);
     return mesh;
@@ -2536,7 +2678,7 @@ function createCoast(THREE,scene) {
     mesh.instanceMatrix.needsUpdate=true;
     if(n) mesh.instanceColor.needsUpdate=true;
   }
-  const rails=batch(new THREE.BoxGeometry(),64);
+  const rails=batch(new THREE.BoxGeometry(),144);
   let n=0;
   for(const x of [-17.27,-6.73]) {
     for(let z=-17;z<35;z+=4) {
@@ -2545,9 +2687,24 @@ function createCoast(THREE,scene) {
     }
     put(rails,n++,0xf9c98d,x,.78,7,.19,.21,48);
   }
+  for(const x of [-21.65,-2.35]) for(let z=-35;z<-17;z+=4) {
+    put(rails,n++,0x78384b,x,.88,z,.4,1.76,.4);
+    put(rails,n++,0xffc038,x,1.83,z,.72,.36,.72);
+  }
+  // Pennants line the approach, with a low clear center lane.
+  for(const x of [-17.2,-6.8]){
+    for(let z=-16;z<30;z+=12){
+      put(rails,n++,0x913f3a,x,2.25,z,.14,4.5,.14);
+      put(rails,n++,0xffe5a3,x,4.56,z,.4,.38,.4);
+      for(let j=0;j<4;j++)
+        put(rails,n++,j%2?0xffc32b:0xff4651,x+(x<-12?-.25:.25)*(j+1),4.12,z,.26,.75-.17*j,.1);
+    }
+  }
   finish(rails,n);
   const splash=batch(new THREE.OctahedronGeometry(1),56);
-  const parts=batch(new THREE.BoxGeometry(),48);
+  const parts=batch(new THREE.BoxGeometry(),60);
+  const bulbs=batch(new THREE.OctahedronGeometry(1),36,new THREE.MeshBasicMaterial());
+  let angle=0;
   function update(G,reduced,fold) {
     const time=reduced?0:G.time;
     flow.value=time;
@@ -2562,13 +2719,27 @@ function createCoast(THREE,scene) {
     }
     finish(splash,n);
     n=0;
-    const wheel=G.absorbing.find(o=>o.type.id==='wheel');
-    if(wheel&&!reduced) {
+    const wheel=G.wheel;
+    let lit=0;
+    if(wheel.state===0 || wheel.frozen>0) {
+      angle=reduced?0:time*.28;
+      const s=wheel.scale;
+      for(let i=0;i<36;i++){
+        const a=i*TAU/36+angle, dx=7.6*s*Math.cos(a), dy=7.6*s*Math.sin(a);
+        const x=wheel.x+dx,y=s*9+dy,z=wheel.z;
+        put(bulbs,lit++,i%3===0?0xfff4b2:0xff9554,x,y,z+s,.28*s,.28*s,.28*s);
+        if(i%3 || reduced) continue;
+        put(parts,n++,0xfff5cd,wheel.x+dx*.5,9*s+dy*.5,z,7.7*s,.23*s,.26*s,a);
+        put(parts,n++,BEACH_TYPES[0].colors[(i/3)%5],x,y-.5*s,z,1.8*s,1.28*s,2.3*s);
+        put(parts,n++,0x0c456b,x,y-.33*s,z,1.5*s,.58*s,2.34*s);
+        put(parts,n++,0xfff6db,x,y+.21*s,z,2*s,.24*s,2.52*s);
+      }
+    } else if(wheel.state===1&&!reduced) {
       // Rattle, peel gondolas and rim segments loose in sequence, then reel
       // the spokes in around the eye. Each cabin follows its own falling arc.
       const t=wheel.absorbT;
       for(let i=0;i<12;i++) {
-        const a=i*TAU/12+t*1.4, k=clamp((t-i*.018)/.8,0,1), pull=k*k;
+        const a=i*TAU/12+angle+t*1.4, k=clamp((t-i*.018)/.8,0,1), pull=k*k;
         const r=7.6*wheel.scale*(1+.52*Math.sin(k*Math.PI));
         const x=lerp(wheel.x+r*Math.cos(a),G.pos.x,pull)+Math.sin(k*TAU)*k*fr;
         const z=lerp(wheel.z,G.pos.z,pull)+Math.sin(k*Math.PI)*Math.cos(a)*fr;
@@ -2581,6 +2752,7 @@ function createCoast(THREE,scene) {
           y-3.8*s*Math.sin(a),z,7.6*s,.23*s,.32*s,a-tilt,tilt);
       }
     }
+    finish(bulbs,lit);
     finish(parts,n);
   }
   return {group,update};
@@ -2901,7 +3073,8 @@ function createRenderer(THREE, canvas, opts) {
         const kind=nebulaSprite?'nebula':/g_.*cluster|g_globular|g_core/.test(t.id)?'elliptical':art.galaxyKind(t.id);
         const isStar=starSprite&&!/cluster|globular|core/.test(t.id);
         material=cosmicMaterial(isStar?'star:'+t.id:'galaxy:'+kind+':'+(galaxySprite?'neutral':'blue')+(variant?':'+variant:''),isStar?art.star(t.id):art.galaxy(kind,galaxySprite?'neutral':'blue',variant),true);
-      } else geo = builders[t.id]();
+      } else if(t.id==='wheel') geo=builders.wheel(!reducedMotion?.matches);
+      else geo = builders[t.id]();
       const im = new THREE.InstancedMesh(geo, material, arr.length);
       im.castShadow = !!shadowsOn && t.tier >= T.SHADOW_TIERS_MIN; im.receiveShadow = !!shadowsOn && t.tier >= 3;
       im.frustumCulled = false;
@@ -4551,6 +4724,27 @@ function createSkins(readStore, writeStore) {
   }
   return { apply, pickup, completed, select, list };
 }
+// Keep the direction on the playfield, away from the steering target. Once
+// a player has brought a wave ashore, leave the next goal to the regular HUD.
+function shoreHint(game) {
+  if(game.won || game.timedOut || game.superSized || game.levelT>18) return '';
+  if(game.flood>0 && game.waveNumber===1) {
+    const count=game.waveCaught;
+    return count ? 'Wave swept up '+count+'!' : 'Flood! Sweep the sand';
+  }
+  if(game.waveNumber) return '';
+  if(game.wet) return game.soak>=.18?'↓ Drag back to flood the beach':'Waterspout!';
+  return '↑ Drag into the waves';
+}
+
+function nextGoal(book,page) {
+  const goals=Discoveries.goals(book,page);
+  const next=goals.find(goal=>!goal.done);
+  if(next)return next.label+' · '+next.progress+'/'+next.target;
+  const items=Discoveries.pages(book)[page].items;
+  const missing=items.find(item=>!item.found);
+  return missing?'Find the '+missing.name.toLowerCase():'★ Collection complete';
+}
 // =====================================================================================================
 // APP: wires input, loop, renderer, audio, and the self-test harness.
 // =====================================================================================================
@@ -4668,6 +4862,15 @@ function boot() {
   app.unlocked = Math.min(lastWorld, Math.max(0, parseInt(readStore(LOOP_KEY, '0'), 10) || 0));
   app.loop = app.unlocked;
   const book = Discoveries.create(readStore(BOOK_KEY, ''));
+  const beachItems=Discoveries.pages(book)[Discoveries.beach].items;
+  const beachFound=beachItems.filter(item=>item.found).length;
+  readout('beach-status',beachFound ? beachFound+' / '+beachItems.length+' finds' : 'Make a waterspout');
+  document.getElementById('play-beach').addEventListener('click',()=>{
+    if(app.running || app.simMode) return;
+    selectWorld(Discoveries.beach);
+    app.colorId='teal';
+    startLive();
+  });
   let runFinds = 0;
   const worldButton = document.getElementById('world-book');
   function selectWorld(index) {
@@ -4675,6 +4878,7 @@ function boot() {
     app.loop = index;
     const world = Discoveries.worlds[index];
     readout('world-choice', world.icon + ' ' + world.name);
+    startEl.querySelector('.start-instruction').textContent='Pick a color for '+world.name;
   }
   selectWorld(app.loop);
   function browseWorlds(atResults) {
@@ -4701,6 +4905,7 @@ function boot() {
     function showGoal() {
       const goals = Discoveries.goals(book, page);
       const goal = goals.find(g => !g.done && game.stageDef.byId[g.id]);
+      if(town && !goal) { readout('hud-quest',nextGoal(book,page)); return; }
       const complete = goals.every(g => g.done) ? '✓ Challenges complete' : '✓ Level challenge complete';
       readout('hud-quest', goal ? goal.label + ' · ' + goal.progress + '/' + goal.target : complete);
     }
@@ -4722,7 +4927,8 @@ function boot() {
       const earned = Discoveries.goals(book, page).find(g => g.id === id && g.done);
       if (earned) {
         if(game.theme!=='beach') window.TwistyMetrics?.challenge(earned.id,game.stage,game.tier);
-        showToast('✓ ' + earned.label);
+        const stars=Discoveries.goals(book,page).filter(g=>g.done).length;
+        showToast(stars===3?'★★★ All goals complete!':'★ '+stars+'/3 · '+earned.label);
         app.audio.chime();
       }
     });
@@ -4746,8 +4952,9 @@ function boot() {
   function syncTimerPick() {
     for (const b of timerPick.querySelectorAll('[data-timer]')) b.setAttribute('aria-pressed', String(!app.rushing && b.dataset.timer === app.timerMode));
     rushPick.setAttribute('aria-pressed',String(!!app.rushing));
+    readout('beach-action', app.rushing ? '▶ Play Rush' : '▶ Play now');
     startEl.classList.toggle('rushing',!!app.rushing);
-    startEl.querySelector('.start-instruction').textContent = app.rushing ? 'Destruction Rush · Pick a color' : 'Pick a color to play';
+    startEl.querySelector('.start-instruction').textContent = 'Pick a color for '+Discoveries.worlds[app.loop].name;
     if (app.rushing) {
       readout('timer-summary','60 seconds · Chain pickups for up to 5× points');
       return;
@@ -4826,6 +5033,20 @@ function boot() {
     }
     arrowEl.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${deg.toFixed(1)}deg)`;
   }
+  // Offer the latest earned skin in place. Keep the usual replay action
+  // independent so a player can also stick with the current skin.
+  function offerSkin(id) {
+    const button=document.getElementById(id), name=rewards.at(-1);
+    button.hidden=!name;
+    if(!name)return;
+    button.disabled=false;
+    button.textContent='Equip '+name+' for the next run';
+    button.onclick=()=>{
+      if(!skins.select(name))return;
+      button.textContent='✓ '+name+' equipped';
+      button.disabled=true;
+    };
+  }
   function finishRush(G) {
     app.resultsOpen = true;
     releaseInput();
@@ -4841,10 +5062,12 @@ function boot() {
     readout('rush-title',G.points > previous ? 'New town record!' : 'Time’s up!');
     readout('rush-final',G.points.toLocaleString());
     readout('rush-record',Discoveries.worlds[app.loop].name + ' best · ' + rushBest().toLocaleString());
-    readout('rush-earned',rewards.length ? 'Unlocked · ' + rewards.join(' + ') : 'Chain 5 pickups to double your points');
+    const finds=runFinds ? '+'+runFinds+(runFinds===1?' find':' finds')+' · ' : '';
+    readout('rush-earned',rewards.length ? 'Unlocked · ' + rewards.join(' + ') : finds+nextGoal(book,app.loop));
     readout('rush-stats',G.hits+' swept up · Best combo '+G.bestChain+(G.rush.bonus?' · +8s earned':''));
     updateRunHud();
     toastEl.classList.add('hidden');
+    offerSkin('rush-equip');
     rushResults.showModal();
     document.getElementById('rush-again').focus();
   }
@@ -4865,6 +5088,7 @@ function boot() {
       ' · ' + earned + '/3 goals in ' + Discoveries.worlds[app.finishedWorld].name + (rewards.length ? ' · Unlocked ' + rewards.join(' + ') : ''));
     const townScore=app.completedLevels?.town;
     if(townScore?.gold) document.getElementById('run-discoveries').append(' · '+townScore.points.toLocaleString()+' town points (+'+townScore.gold+' Gold)');
+    offerSkin('result-equip');
     fillLevelTable(app.completedLevels||{});
     // The biggest black hole pulls you in on Long.
     document.getElementById('results-title').textContent = app.completedSwallowed ? 'Swallowed by the black hole!' : 'What a whirlwind!';
@@ -4912,10 +5136,19 @@ function boot() {
   const pickupMarker = document.getElementById('pickup-marker'), pickupPoint = new THREE.Vector3();
   function clearPickupGuide() {
     app.starterPickup = null;
+    pickupHint.classList.remove('shore','reward');
     pickupHint.classList.add('hidden');
     pickupMarker.classList.add('hidden');
   }
   function updatePickupGuide() {
+    if(app.G.theme==='beach') {
+      const hint=shoreHint(app.G);
+      pickupHint.classList.toggle('hidden',!hint || app.resultsOpen || !!app.finale);
+      pickupHint.classList.add('shore');
+      pickupHint.classList.toggle('reward',app.G.flood>0);
+      if(pickupHintText.textContent!==hint)pickupHintText.textContent=hint;
+      return;
+    }
     const target = app.starterPickup;
     if (!target) return;
     const { camera, width, height } = app.R;
@@ -4946,7 +5179,8 @@ function boot() {
     for (const [id, name] of LEVEL_NAMES) { const on = levels[id]?.ranked, sp = document.createElement('span'); sp.className = on ? 'on' : 'off'; sp.textContent = on ? '★' : '☆'; sp.title = name; stars.appendChild(sp); }
     { const sm = document.createElement('small'); sm.textContent = 'Steered and beat the clock'; stars.appendChild(sm); }
     readout('result-clock-help', clean ? '' : '⏱ Finished with clock help');
-    const next = themeInfo(app.G.theme); document.getElementById('next-world').textContent = next ? 'Next world: ' + next.icon + ' ' + next.name : '';
+    const next = themeInfo(app.G.theme);
+    document.getElementById('next-world').textContent = app.loop===Discoveries.beach ? nextGoal(book,app.loop) : next ? 'Next world: ' + next.icon + ' ' + next.name : '';
     // a run the clock had to finish still shows its total, but only a run that beat every clock can set the best
     if (complete) { const prev = bestFor(mode, 'run'), nb = clean && (prev === null || total < prev - 1e-6); if (nb) setBest(mode, 'run', total); row('Whole run', formatDuration(total), nb ? formatDuration(total) + ' ★' : prev === null ? '–' : formatDuration(prev), nb); }
   }
@@ -5046,6 +5280,11 @@ function boot() {
   }
   pauseButton.addEventListener('click', pauseGame);
   document.getElementById('resume-game').addEventListener('click', resumeGame);
+  document.getElementById('retry-run').addEventListener('click',()=>{
+    if(!pauseMenu.open)return;
+    resumeGame();
+    startLive(true);
+  });
   document.getElementById('end-run').addEventListener('click', returnToStart);
   pauseMenu.addEventListener('cancel', event => { event.preventDefault(); resumeGame(); });
   window.addEventListener('keydown', event => {
@@ -5122,7 +5361,8 @@ function boot() {
     updateRunHud();
     updatePickupGuide();
   }
-  function startLive() {
+  function startLive(restart=false) {
+    releaseInput();
     rewards = [];
     toastEl.classList.add('hidden');
     app.resultsOpen=false;app.completedRun=null;results.classList.add('hidden');
@@ -5132,7 +5372,7 @@ function boot() {
         const day = rushDay();
         newGame(day, {rushDay:day});
         window.TwistyMetrics?.rush?.('start',app.G.stage,app.G.tier);
-      } else if (!app.G || app.G.won || app.G.stage !== 'town' || app.G.colorId !== app.colorId || app.G.timerMode !== app.timerMode || app.G.theme !== themeForLoop(app.loop)) { newGame((Date.now() % 100000) | 0, {}); app.winShown = false; } }
+      } else if (restart || !app.G || app.G.won || app.G.stage !== 'town' || app.G.colorId !== app.colorId || app.G.timerMode !== app.timerMode || app.G.theme !== themeForLoop(app.loop)) { newGame((Date.now() % 100000) | 0, {}); app.winShown = false; } }
     catch (e) { console.error('start failed', e); showFailure('This viewer could not start 3D graphics (' + String(e && e.message || e).slice(0, 80) + ').'); return; }
     startEl.classList.add('hidden');
     pauseButton.classList.remove('hidden');
@@ -5147,8 +5387,8 @@ function boot() {
   }
   // Start = pick a color. Five discs; tapping one is the single start tap.
   function pickFrom(e) { const d = e.target && e.target.closest ? e.target.closest('[data-color]') : null; if (d) app.colorId = d.getAttribute('data-color'); return !!d; }
-  startEl.addEventListener('touchend', e => { if (e.target.closest('#metrics-parent,#timer-pick,#world-book,#skins-open')) return; e.preventDefault(); if (app.simMode || !pickFrom(e)) return; startLive(); }, touchOpts);
-  startEl.addEventListener('click', e => { if (e.target.closest('#metrics-parent,#timer-pick,#world-book,#skins-open') || app.simMode || !pickFrom(e)) return; startLive(); });
+  startEl.addEventListener('touchend', e => { if (e.target.closest('#metrics-parent,#timer-pick,#world-book,#skins-open,#play-beach')) return; e.preventDefault(); if (app.simMode || !pickFrom(e)) return; startLive(); }, touchOpts);
+  startEl.addEventListener('click', e => { if (e.target.closest('#metrics-parent,#timer-pick,#world-book,#skins-open,#play-beach') || app.simMode || !pickFrom(e)) return; startLive(); });
   window.TwistyMetrics?.initUI();
 
   // First paint (scene visible behind the start disc). If 3D cannot start here, say so instead of a dead disc.

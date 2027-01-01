@@ -48,8 +48,8 @@ function createCoast(THREE,scene) {
   const surface=new THREE.Mesh(new THREE.PlaneGeometry(3500,3500),sea);
   surface.rotation.x=-Math.PI/2; surface.receiveShadow=true; group.add(surface);
   const dummy=new THREE.Object3D(), color=new THREE.Color();
-  function batch(geo,n) {
-    const mesh=new THREE.InstancedMesh(geo,new THREE.MeshStandardMaterial(),n);
+  function batch(geo,n,material=new THREE.MeshStandardMaterial()) {
+    const mesh=new THREE.InstancedMesh(geo,material,n);
     mesh.frustumCulled=false;
     group.add(mesh);
     return mesh;
@@ -67,7 +67,7 @@ function createCoast(THREE,scene) {
     mesh.instanceMatrix.needsUpdate=true;
     if(n) mesh.instanceColor.needsUpdate=true;
   }
-  const rails=batch(new THREE.BoxGeometry(),64);
+  const rails=batch(new THREE.BoxGeometry(),144);
   let n=0;
   for(const x of [-17.27,-6.73]) {
     for(let z=-17;z<35;z+=4) {
@@ -76,9 +76,24 @@ function createCoast(THREE,scene) {
     }
     put(rails,n++,0xf9c98d,x,.78,7,.19,.21,48);
   }
+  for(const x of [-21.65,-2.35]) for(let z=-35;z<-17;z+=4) {
+    put(rails,n++,0x78384b,x,.88,z,.4,1.76,.4);
+    put(rails,n++,0xffc038,x,1.83,z,.72,.36,.72);
+  }
+  // Pennants line the approach, with a low clear center lane.
+  for(const x of [-17.2,-6.8]){
+    for(let z=-16;z<30;z+=12){
+      put(rails,n++,0x913f3a,x,2.25,z,.14,4.5,.14);
+      put(rails,n++,0xffe5a3,x,4.56,z,.4,.38,.4);
+      for(let j=0;j<4;j++)
+        put(rails,n++,j%2?0xffc32b:0xff4651,x+(x<-12?-.25:.25)*(j+1),4.12,z,.26,.75-.17*j,.1);
+    }
+  }
   finish(rails,n);
   const splash=batch(new THREE.OctahedronGeometry(1),56);
-  const parts=batch(new THREE.BoxGeometry(),48);
+  const parts=batch(new THREE.BoxGeometry(),60);
+  const bulbs=batch(new THREE.OctahedronGeometry(1),36,new THREE.MeshBasicMaterial());
+  let angle=0;
   function update(G,reduced,fold) {
     const time=reduced?0:G.time;
     flow.value=time;
@@ -93,13 +108,27 @@ function createCoast(THREE,scene) {
     }
     finish(splash,n);
     n=0;
-    const wheel=G.absorbing.find(o=>o.type.id==='wheel');
-    if(wheel&&!reduced) {
+    const wheel=G.wheel;
+    let lit=0;
+    if(wheel.state===0 || wheel.frozen>0) {
+      angle=reduced?0:time*.28;
+      const s=wheel.scale;
+      for(let i=0;i<36;i++){
+        const a=i*TAU/36+angle, dx=7.6*s*Math.cos(a), dy=7.6*s*Math.sin(a);
+        const x=wheel.x+dx,y=s*9+dy,z=wheel.z;
+        put(bulbs,lit++,i%3===0?0xfff4b2:0xff9554,x,y,z+s,.28*s,.28*s,.28*s);
+        if(i%3 || reduced) continue;
+        put(parts,n++,0xfff5cd,wheel.x+dx*.5,9*s+dy*.5,z,7.7*s,.23*s,.26*s,a);
+        put(parts,n++,BEACH_TYPES[0].colors[(i/3)%5],x,y-.5*s,z,1.8*s,1.28*s,2.3*s);
+        put(parts,n++,0x0c456b,x,y-.33*s,z,1.5*s,.58*s,2.34*s);
+        put(parts,n++,0xfff6db,x,y+.21*s,z,2*s,.24*s,2.52*s);
+      }
+    } else if(wheel.state===1&&!reduced) {
       // Rattle, peel gondolas and rim segments loose in sequence, then reel
       // the spokes in around the eye. Each cabin follows its own falling arc.
       const t=wheel.absorbT;
       for(let i=0;i<12;i++) {
-        const a=i*TAU/12+t*1.4, k=clamp((t-i*.018)/.8,0,1), pull=k*k;
+        const a=i*TAU/12+angle+t*1.4, k=clamp((t-i*.018)/.8,0,1), pull=k*k;
         const r=7.6*wheel.scale*(1+.52*Math.sin(k*Math.PI));
         const x=lerp(wheel.x+r*Math.cos(a),G.pos.x,pull)+Math.sin(k*TAU)*k*fr;
         const z=lerp(wheel.z,G.pos.z,pull)+Math.sin(k*Math.PI)*Math.cos(a)*fr;
@@ -112,6 +141,7 @@ function createCoast(THREE,scene) {
           y-3.8*s*Math.sin(a),z,7.6*s,.23*s,.32*s,a-tilt,tilt);
       }
     }
+    finish(bulbs,lit);
     finish(parts,n);
   }
   return {group,update};

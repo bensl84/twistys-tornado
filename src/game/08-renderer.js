@@ -314,7 +314,8 @@ function createRenderer(THREE, canvas, opts) {
         const kind=nebulaSprite?'nebula':/g_.*cluster|g_globular|g_core/.test(t.id)?'elliptical':art.galaxyKind(t.id);
         const isStar=starSprite&&!/cluster|globular|core/.test(t.id);
         material=cosmicMaterial(isStar?'star:'+t.id:'galaxy:'+kind+':'+(galaxySprite?'neutral':'blue')+(variant?':'+variant:''),isStar?art.star(t.id):art.galaxy(kind,galaxySprite?'neutral':'blue',variant),true);
-      } else geo = builders[t.id]();
+      } else if(t.id==='wheel') geo=builders.wheel(!reducedMotion?.matches);
+      else geo = builders[t.id]();
       const im = new THREE.InstancedMesh(geo, material, arr.length);
       im.castShadow = !!shadowsOn && t.tier >= T.SHADOW_TIERS_MIN; im.receiveShadow = !!shadowsOn && t.tier >= 3;
       im.frustumCulled = false;

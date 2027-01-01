@@ -1,0 +1,35 @@
+  <button id="play-beach" type="button" aria-label="Play Beach City" aria-describedby="beach-status">
+    <svg class="shore-art" viewBox="0 0 400 156" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#4adce0"/><stop offset=".64" stop-color="#ffdb8b"/></linearGradient>
+        <linearGradient id="lagoon" x2="0" y2="1"><stop stop-color="#087fa5"/><stop offset="1" stop-color="#33ebce"/></linearGradient>
+        <linearGradient id="shade"><stop stop-color="#032942"/><stop offset=".43" stop-color="#063450"/><stop offset=".77" stop-color="#033956" stop-opacity="0"/></linearGradient>
+        <g id="cabin"><rect x="-6" y="-46" width="12" height="10" rx="3" fill="#f44e4b"/><path d="M-5-42H5" stroke="#54294a" stroke-width="4"/><path d="M-7-46H7" stroke="#fff2ce" stroke-width="3"/></g>
+        <g id="spoke" stroke="#fff5bd" stroke-width="2"><path d="M0-40V40M-40 0H40"/></g>
+      </defs>
+      <path fill="url(#sky)" d="M0 0H400V156H0z"/>
+      <circle fill="#fff3a6" cx="252" cy="68" r="33"/>
+      <path fill="#fff7d3" d="M177 55q5-12 21-7q12-25 29-5q19-3 21 12M353 43q2-12 16-10q15-19 30-1l10 11"/>
+      <path fill="#399495" d="M155 101l61-30 41 14 38-9 31 4 74-27v53"/>
+      <path fill="url(#lagoon)" d="M0 97H400V156H0z"/>
+      <path stroke="#b3fff0" fill="none" stroke-width="2" d="M193 118h83m-45-12h54m42 15h31m-74 9h36m22-20h68"/>
+      <path fill="#ffd790" stroke="#fffbd0" stroke-width="5" d="M140 171q61-72 148-30t120-17v48"/>
+      <g transform="translate(329 54) rotate(-8)">
+        <circle r="41" fill="#e9514d" fill-opacity=".14" stroke="#de3547" stroke-width="6"/>
+        <circle r="36" fill="none" stroke="#ffb524" stroke-width="3"/>
+        <use href="#spoke"/><use href="#spoke" transform="rotate(30)"/><use href="#spoke" transform="rotate(60)"/>
+        <g fill="none" stroke="#863854" stroke-width="5"><path d="M-28 51L0 0L13 56"/></g>
+        <circle fill="#ffce38" r="8" stroke="#fffbd2" stroke-width="3"/>
+        <use href="#cabin"/><use href="#cabin" transform="rotate(30)"/><use href="#cabin" transform="rotate(60)"/><use href="#cabin" transform="rotate(90)"/><use href="#cabin" transform="rotate(120)"/><use href="#cabin" transform="rotate(150)"/><use href="#cabin" transform="rotate(180)"/><use href="#cabin" transform="rotate(210)"/><use href="#cabin" transform="rotate(240)"/><use href="#cabin" transform="rotate(270)"/><use href="#cabin" transform="rotate(300)"/><use href="#cabin" transform="rotate(330)"/>
+      </g>
+      <path d="M282 103h130M289 105v10m22-9v10m23-10v9m24-10v10m22-10v10" stroke="#793b46" stroke-width="6"/>
+      <path d="M281 101h120" stroke="#ffb248" stroke-width="4"/>
+      <g transform="translate(260 94) rotate(11)">
+        <ellipse rx="27" ry="5" cy="27" fill="#fbffff" opacity=".84"/>
+        <path d="M-37-55Q12-14-4 28L5 27Q2-12 34-61Z" fill="#1671ad"/>
+        <path d="M-39-58q25 12 74-4M-28-43q28 8 53-5M-17-27q18 6 36-7M-9-14q9 4 22-4M-5-2q4 3 14-3M-4 9q6 2 11-3" stroke="#e4ffff" stroke-width="6" stroke-linecap="round" fill="none"/>
+      </g>
+      <path fill="url(#shade)" d="M0 0H400V156H0z"/>
+    </svg>
+    <span class="beach-copy"><strong>Beach City</strong><span id="beach-status"></span><span class="beach-action" id="beach-action">▶ Play now</span></span>
+  </button>

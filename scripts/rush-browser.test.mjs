@@ -45,7 +45,10 @@ test('Rush, daily bonus, pause, replay and skin persistence on touch screens', {
     await page.evaluate(()=>advance(68000));
     assert.equal(await page.locator('#rush-results').isVisible(),true);
     await shot('result');
+    assert.match(await page.locator('#rush-equip').textContent(),/Electric/);
+    await tap('#rush-equip');
     await tap('#rush-again');
+    assert.equal(await page.evaluate(()=>__app.G.skin),'Electric');
     assert.deepEqual(await page.evaluate(()=>[__app.G.hits,__app.G.levelT,__app.G.points,__app.G.levelLimit]),[0,0,0,60]);
     await page.evaluate(()=>advance(60000));
     assert.match(await page.locator('#rush-record').textContent(),/790/);

@@ -2,7 +2,7 @@
 
 Twisty's Tornado is a one-finger 3D tornado game designed for a young child on an iPad. Pick one of five colors and drag toward the glowing scrap for your first pickup. Collect increasingly large objects to grow from a backyard tornado into a black hole. A complete run moves through the town, solar system, galaxy, and universe before looping back to a new Earth.
 
-[Download free on the App Store](https://apps.apple.com/us/app/twistys-tornado/id6838067563) · [Play the current game](https://bensl84.github.io/twistys-tornado/)
+[Download on the App Store](https://apps.apple.com/us/app/twistys-tornado/id6838067563) · [Play the free web demo](https://bensl84.github.io/twistys-tornado/)
 
 ![Smoothing reference view, captured in v9 before the timer HUD](docs/screenshot.png)
 
@@ -26,9 +26,9 @@ Current limitations are recorded rather than hidden:
 
 See [the last full audit (v10)](docs/audit.md) for category ratings, evidence, risks, and the documentation ownership map.
 
-## 1.3 local playtest
+## 1.3 release candidate
 
-Choose **Worlds & collection book → Beach City**, then tap a color. Drag up into the waves, stay in the water briefly, and sweep back onto the sand. The flood can catch up to eight eligible objects over 1.6 seconds. Head left along the shore for the pier. Grow big enough to tear apart the Ferris wheel, then take the cruise ship into space. The beach has its own book page, three goals, best times and Rush record. A complete trip returns to Beach City. Original town progression and the seven-town Gold requirement stay independent.
+Tap **Beach City** to jump straight into the water adventure. To use a specific starting color, choose **Worlds & collection book → Beach City**, then tap that color. Use **Pause → Start over** for another run in the same town and mode. Drag up into the waves, stay in the water briefly, and sweep back onto the sand. The flood can catch up to eight eligible objects over 1.6 seconds. Head left along the shore for the pier. Grow big enough to tear apart the Ferris wheel, then take the cruise ship into space. The beach has its own book page, three goals, best times and Rush record. A complete trip returns to Beach City. Original town progression and the seven-town Gold requirement stay independent.
 
 In Classic towns, every fifth combo pickup can trigger a 1.5-second power with a four-second cooldown. Fire leaves a collecting trail, Electric strikes nearby objects, Ice freezes and shatters them, Galaxy pulls objects inward, and Gold gives 50 flat points. Each collecting power can pull at most three eligible objects. F5 splits once into three smaller funnels, collects up to nine extra objects and rejoins over 4.5 seconds. Rush uses the same gust, multiplier and scoring rules for all skins. The skin and F5 effects in Rush are visual only.
 
@@ -360,7 +360,7 @@ For a later release that enables the gameplay metrics described here, after conf
 | Privacy choices | Native Privacy setting to opt out, plus the published policy |
 | Support | Existing GitHub support tracker; avoid private information in public issues |
 
-The 1.2 App Store manifest declares no collection. Only for a separate private pilot, replace the bundled privacy manifest with `metrics/hosting/PilotPrivacyInfo.xcprivacy` in an isolated checkout before configuring analytics. Verify the resulting pilot archive. The pilot manifest discloses Product Interaction and Gameplay Content for Analytics with linkage/tracking flags false. Temporary event/visit/run IDs prevent duplicate counts and group events within a session, then expire. The shared adult pilot key authenticates the test build, not an individual. Confirm the hosting provider does not persist or join network identifiers with game events. If it does, revisit the categories and linkage answers. Data is collected even if the feature is optional; do not hide disclosures based on opt-in. Apple-defined optional disclosure may apply in some circumstances, but this draft chooses to disclose.
+The 1.3 App Store manifest declares no collection. Only for a separate private pilot, replace the bundled privacy manifest with `metrics/hosting/PilotPrivacyInfo.xcprivacy` in an isolated checkout before configuring analytics. Verify the resulting pilot archive. The pilot manifest discloses Product Interaction and Gameplay Content for Analytics with linkage/tracking flags false. Temporary event/visit/run IDs prevent duplicate counts and group events within a session, then expire. The shared adult pilot key authenticates the test build, not an individual. Confirm the hosting provider does not persist or join network identifiers with game events. If it does, revisit the categories and linkage answers. Data is collected even if the feature is optional; do not hide disclosures based on opt-in. Apple-defined optional disclosure may apply in some circumstances, but this draft chooses to disclose.
 
 [Apple App Privacy details](https://developer.apple.com/app-store/app-privacy-details/) and [privacy manifest data types](https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacycollecteddatatypes/nsprivacycollecteddatatype).
 

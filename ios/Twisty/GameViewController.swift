@@ -193,6 +193,9 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKScript
         menu.addAction(UIAlertAction(title: "Resume", style: .cancel) { [weak self] _ in
             self?.setPaused(false)
         })
+        menu.addAction(UIAlertAction(title: "Start over", style: .default) { [weak self] _ in
+            self?.webView.evaluateJavaScript("document.dispatchEvent(new Event('twisty-retry'))")
+        })
         menu.addAction(UIAlertAction(title: "End this run", style: .destructive) { [weak self] _ in
             self?.loadGame()
         })

@@ -1,6 +1,74 @@
 import XCTest
 
 final class TwistyUITests: XCTestCase {
+    // Private simulator harness only. Use the actual menus, clock, and touch controls.
+    @MainActor
+    func testMedia() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        let blue = app.buttons["Start with a blue tornado"]
+        XCTAssertTrue(blue.waitForExistence(timeout: 35))
+        let short = app.switches.matching(NSPredicate(format: "label BEGINSWITH[c] %@", "Short")).firstMatch
+        XCTAssertTrue(short.waitForExistence(timeout: 10))
+        short.tap()
+        var origin = ProcessInfo.processInfo.systemUptime
+        func elapsed() -> Double { ProcessInfo.processInfo.systemUptime - origin }
+        func waitUntil(_ seconds: Double) {
+            let remaining = seconds - elapsed()
+            if remaining > 0 { Thread.sleep(forTimeInterval: remaining) }
+        }
+        func grab(_ prefix: String) {
+            let label = String(format: "%@-%06d", prefix, Int(1000 * elapsed()))
+            screenshot(label, app)
+        }
+        func point(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
+            app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y))
+        }
+        func sweep(_ x: CGFloat, _ y: CGFloat, _ hold: Double = 0.45) {
+            point(0.5,0.63).press(forDuration: 0.08, thenDragTo: point(x,y), withVelocity: .fast, thenHoldForDuration: hold)
+        }
+        origin = ProcessInfo.processInfo.systemUptime
+        blue.tap()
+        let pause = app.buttons["Pause game"]
+        XCTAssertTrue(pause.waitForExistence(timeout: 15))
+        let route: [(CGFloat,CGFloat)] = [(0.72,0.27),(0.89,0.52),(0.74,0.80),(0.23,0.78),(0.12,0.43),(0.34,0.24)]
+        var n = 0
+        while elapsed() < 43.5 {
+            let dest = route[n % route.count]
+            sweep(dest.0, dest.1, 0.65)
+            n += 1
+            if n == 1 || n % 3 == 0 || elapsed() > 34 { grab("Town") }
+        }
+        waitUntil(46)
+        grab("Town")
+        waitUntil(50.8)
+        grab("Solar")
+        n = 0
+        while elapsed() < 79.2 {
+            let dest = route[n % route.count]
+            sweep(dest.0, dest.1, 0.35)
+            n += 1
+            grab("Solar")
+            if elapsed() > 68 { waitUntil(elapsed() + 0.18); grab("Solar") }
+        }
+        endActiveRun(app)
+        let rush = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH[c] %@", "Destruction Rush")).firstMatch
+        XCTAssertTrue(rush.waitForExistence(timeout: 10))
+        rush.tap()
+        origin = ProcessInfo.processInfo.systemUptime
+        blue.tap()
+        XCTAssertTrue(pause.waitForExistence(timeout: 15))
+        n = 0
+        while elapsed() < 37 {
+            let dest = route[(n+1) % route.count]
+            sweep(dest.0, dest.1)
+            n += 1
+            grab("Rush")
+        }
+        endActiveRun(app)
+    }
+
     @MainActor
     func testRushAndSkins() {
         continueAfterFailure = false

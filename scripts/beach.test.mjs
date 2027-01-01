@@ -138,3 +138,73 @@ test('the marina keeps the pier and cruise ship channel clear on different layou
     }
   }
 });
+
+function beachHints(learned) {
+  const create=vm.runInNewContext(readFileSync(new URL('../src/game/shore-guide.js',import.meta.url),'utf8')+
+    '\ncreateShoreGuide;', {DT:1/60,TUNING:{SUPER_SIZE_AT_S:10}});
+  const spoken=[], saves=[], g=coast();
+  const guide=create(learned,()=>saves.push(1),text=>{if(text)spoken.push(text);});
+  function frames(n,action='search') {
+    let hint;
+    for(let i=0;i<n;i++) {
+      g.tick++;g.levelT=g.tick/60;
+      g.finger.down=action!=='lift';
+      g.finger.shoreAt=action==='home'?1:0;
+      if(action==='search'||(action==='home'&&!i))g.lastInputTick=g.tick;
+      hint=guide.hint(g);
+    }
+    return hint;
+  }
+  return {g,guide,frames,spoken,saves};
+}
+
+test('after a real first wave, one later Beach reminder survives a missed hold and retires on land',()=>{
+  const {g,guide,frames,spoken,saves}=beachHints(false);
+  g.wet=true;
+  assert.match(frames(720),/Pull down and hold/);
+  g.waveNumber=1;g.wet=false;g.waveCaught=2;
+  assert.match(frames(1),/Wave swept up 2/);
+  assert.equal(guide.rewarding,true);
+  assert.equal(frames(160),'');
+  g.wet=true;
+  assert.equal(frames(480),'');
+  assert.match(frames(40),/Lift, then hold at bottom center/);
+  assert.equal(guide.rewarding,false);
+  for(const [n,action] of [[30,'lift'],[12,'home'],[24,'lift'],[780,'home']])
+    assert.match(frames(n,action),/bottom center/);
+  g.wet=false;g.waveNumber++;
+  assert.equal(frames(1),'');
+  g.wet=true;
+  assert.equal(frames(720),'');
+  assert.deepEqual(saves,[1]);
+  assert.deepEqual(spoken.map(s=>s.split(/[! ]/)[0]),['Waterspout','Flood','Lift']);
+});
+
+test('learned Beach cue needs active dry steering, defers to pickups and never intrudes on Rush or assisted time',()=>{
+  for(const reason of ['rush','parked','lift','farm','catch','absorbing','superSized','won','timedOut','countdown','home']) {
+    const {g,frames,spoken,saves}=beachHints(true);
+    g.wet=true;
+    if(reason==='rush')game.beginRush(g,20270101);
+    if(reason==='farm')g.theme=null;
+    if(reason==='absorbing')g.absorbing.push({});
+    if(reason==='countdown')g.levelLimit=10;
+    if(['superSized','won','timedOut'].includes(reason))g[reason]=true;
+    for(let i=0;i<6;i++) {
+      if(reason==='catch')g.hits++;
+      assert.equal(frames(180,['parked','lift','home'].includes(reason)?reason:'search'),'',reason);
+    }
+    assert.deepEqual(spoken,[]);assert.deepEqual(saves,[]);
+  }
+  const {g,frames,spoken,saves}=beachHints(true);
+  g.wet=true;
+  assert.equal(frames(450),'');
+  assert.equal(frames(180,'lift'),'');
+  assert.equal(frames(300),'');
+  g.hits++;
+  assert.equal(frames(480),'');
+  assert.match(frames(60),/bottom center/);
+  g.hits++;
+  assert.equal(frames(1),'');
+  assert.equal(frames(700),'');
+  assert.equal(spoken.length,1);assert.deepEqual(saves,[]);
+});

@@ -516,7 +516,7 @@ function boot() {
       if (!pickupHint.classList.contains('shore')) pickupHint.setAttribute('aria-hidden','true');
       pickupHint.classList.toggle('hidden',!hint || app.resultsOpen || !!app.finale);
       pickupHint.classList.add('shore');
-      pickupHint.classList.toggle('reward',app.G.waveNumber>0);
+      pickupHint.classList.toggle('reward',shoreGuide.rewarding);
       if(pickupHintText.textContent!==hint)pickupHintText.textContent=hint;
       return;
     }
@@ -692,6 +692,10 @@ function boot() {
   document.addEventListener('twisty-pause', syncPause);
 //#end
   function syncPause() {
+    if (app.G?.theme==='beach') {
+      pickupHint.classList.add('hidden');
+      readout('shore-status','');
+    }
     planets.hide();
     farm.hide();
     window.TwistyMetrics?.checkpoint();

@@ -213,3 +213,131 @@ test('a stalled Farm player gets one sustained-drag hint after earning a scrap',
   assert.ok(!await toast.isVisible(),'no repeated reminder');
  } finally {await browser.close();}
 });
+
+// Use ordinary play from the menu. This driver can see the screen compass,
+// never world coordinates, power, camera, or hidden destinations.
+function steerByCompass(delay) {
+  const el=id=>document.getElementById(id), canvas=el('c'), hint=el('planet-guide');
+  const stages=[], cues=[];
+  let down=false, seconds=0, stage='', named='', wasCountdown=false, marked=false;
+  const touch=(x,y)=>{
+    const p=new Touch({target:canvas,identifier:1,clientX:x,clientY:y});
+    const touches=[p];
+    canvas.dispatchEvent(new TouchEvent(down?'touchmove':'touchstart',{bubbles:true,cancelable:true,touches,changedTouches:touches}));
+    down=true;
+  };
+  new MutationObserver(()=>cues.push(el('planet-status').textContent)).observe(el('planet-status'),{childList:true});
+  window.stopSteering=()=>{canvas.dispatchEvent(new TouchEvent('touchend',{bubbles:true,touches:[]}));down=false;};
+  window.advanceCourse=()=>{
+    for(let n=0;n<60;n++) {
+      if(stage!==el('hud-stage').textContent){
+        stage=el('hud-stage').textContent;
+        stages.push(stage);seconds=0;stopSteering();
+      }
+      const solar=stage.startsWith('Solar'), countdown=!el('countdown').classList.contains('hidden');
+      if(!hint.hidden && (!solar || countdown || !el('goal-arrow').classList.contains('hidden')))throw Error('competing guide');
+      if(solar && countdown && !wasCountdown){wasCountdown=true;return 'countdown';}
+      if(solar && seconds<delay){step();seconds+=.05;continue;}
+      if(!marked&&!el('planet-marker').hidden){marked=true;return 'sighted';}
+      if(!hint.hidden && !hint.classList.contains('caught')) {
+        const name=el('planet-name').textContent;
+        if(name!==named){named=name;return 'target';}
+        const m=new DOMMatrixReadOnly(getComputedStyle(el('planet-bearing')).transform);
+        const radius=Math.min(innerWidth*.41,innerHeight*.29);
+        touch(innerWidth*.5+m.b*radius,innerHeight*.66-m.a*radius);
+      } else {
+        // Broad unassisted sweeps in town and among the asteroids.
+        touch(innerWidth*(.5+.38*Math.sin(2.3*seconds)),innerHeight*(.51+.36*Math.sin(1.64*seconds+.9)));
+      }
+      step();
+      seconds+=.05;
+      if(el('planet-status').textContent.startsWith('First planet!'))return 'capture';
+      if(stages.length>2 || seconds>100)return 'miss';
+    }
+    return 'running';
+  };
+  window.readCourse=()=>({stages,cues,seconds,named,wasCountdown,hint:hint.innerText,
+    book:JSON.parse(localStorage.getItem('twisty-book-v1'))?.at(-1)});
+}
+
+test('steer by the visible planet compass from Farm and Beach, including a countdown catch', {timeout:240000}, async()=>{
+  const browser=await chromium.launch(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{args:['--enable-unsafe-swiftshader']});
+  try {
+    for(const [width,height,beach,short] of [[320,568,false,false],[844,390,true,false],[1024,768,true,false],[375,667,false,true]]) {
+      const p=await browser.newPage({isMobile:true,hasTouch:true,offline:true,viewport:{width,height}});
+      const errors=[];
+      p.on('pageerror',e=>errors.push(e.message));
+      p.on('request',r=>{if(!r.url().startsWith('file:'))errors.push(r.url());});
+      await p.addInitScript(frameClock,false);
+      await p.addInitScript(()=>{Date.now=()=>1700000002917;});
+      await p.goto(new URL('../index.html',import.meta.url).href);
+      if(short)await p.locator('[data-timer="quick"]').tap({force:true});
+      await p.locator(beach?'#play-beach':'[data-color="teal"]').tap({force:true});
+      await p.evaluate(steerByCompass,short?14:0);
+      const shot=async name=>{
+        if(process.env.LAUNCH_SHOTS)await p.screenshot({path:join(process.env.LAUNCH_SHOTS,width+'-planet-'+name+'.jpg'),quality:94});
+      };
+      let phase,checked=false,sighted=false;
+      for(let i=0;i<70;i++){
+        phase=await p.evaluate(()=>advanceCourse());
+        if(phase==='running')continue;
+        console.log(width,phase,JSON.stringify(await p.evaluate(()=>{const {book,...entry}=readCourse();return entry;})));
+        await shot(phase);
+        if(phase==='sighted')sighted=true;
+        if(phase==='target'&&!checked) {
+          checked=true;
+          const bounds=await p.locator('#planet-guide').boundingBox();
+          assert.ok(bounds.x>62&&bounds.x+bounds.width<width-62&&bounds.y+bounds.height<height);
+          await p.evaluate(()=>{stopSteering();document.querySelector('#space-map').click();});
+          assert.ok(!await p.locator('#planet-guide').isVisible());
+          await p.evaluate(()=>{document.querySelector('#space-map').click();step();document.querySelector('#web-pause').click();});
+          assert.ok(!await p.locator('#planet-guide').isVisible());
+          await p.evaluate(()=>{document.querySelector('#resume-game').click();step();});
+          assert.ok(await p.locator('#planet-guide').isVisible());
+        }
+        if(phase==='miss'||phase==='capture')break;
+      }
+      assert.equal(phase,'capture');
+      const r=await p.evaluate(()=>readCourse());
+      const name=r.cues.at(-1).match(/swallowed (\w+)!/)[1];
+      assert.equal(r.book[name.toLowerCase()],1);
+      assert.ok(r.cues.filter(Boolean).length<=2);
+      if(short){
+        assert.ok(r.wasCountdown);
+        assert.ok(!await p.locator('#planet-guide').isVisible());
+      }else{
+        assert.ok(!r.wasCountdown&&checked&&sighted);
+        assert.equal(name,r.named);
+        assert.match(r.hint,/swallowed/);
+      }
+      await p.evaluate(()=>{
+        stopSteering();
+        for(let i=0;i<340&&document.querySelector('#results').classList.contains('hidden');i++)step(1,1000);
+      });
+      await shot('results');
+      assert.ok(await p.locator('#results').isVisible());
+      assert.match(await p.locator('#results-subtitle').textContent(),new RegExp('swallowed '+name));
+      if(width===320){
+        // Restore the earned planet in the eight-page 1.2 format, before Beach existed.
+        await p.evaluate(()=>{
+          const key='twisty-book-v1',pages=JSON.parse(localStorage.getItem(key));
+          pages.splice(7,1);
+          localStorage.setItem(key,JSON.stringify(pages));
+        });
+        await p.reload();
+        await p.locator('#play-beach').tap({force:true});
+        await p.evaluate(steerByCompass,0);
+        for(let i=0;i<60;i++){
+          phase=await p.evaluate(()=>advanceCourse());
+          if(phase!=='running')break;
+        }
+        assert.equal(phase,'countdown','a saved planet must suppress the first-planet guide');
+        const saved=await p.evaluate(()=>readCourse());
+        assert.equal(saved.book[name.toLowerCase()],1);
+        assert.deepEqual(saved.cues.filter(Boolean),[]);
+      }
+      assert.deepEqual(errors,[]);
+      await p.close();
+    }
+  } finally {await browser.close();}
+});

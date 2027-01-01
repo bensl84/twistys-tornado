@@ -53,7 +53,7 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
 <!--#ios-->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:">
 <!--#end-->
-<meta name="twisty-build" content="2027-01-01-twisty-v35-shore">
+<meta name="twisty-build" content="2027-01-01-twisty-v36-planet">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <!--#web-->
 <meta name="apple-itunes-app" content="app-id=6838067563">
@@ -174,6 +174,12 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
 <div id="world-card" class="hidden" aria-live="polite"><div class="icon"></div><div class="name"></div></div>
 <div id="toast" class="hidden" aria-live="polite"></div>
 <span id="shore-status" role="status" aria-live="polite" aria-atomic="true"></span>
+<span id="planet-status" role="status" aria-live="polite" aria-atomic="true"></span>
+<div id="planet-marker" hidden aria-hidden="true"></div>
+<div id="planet-guide" role="img" hidden>
+  <svg id="planet-bearing" aria-hidden="true" viewBox="0 0 36 36"><path d="M18 4 30 29 18 23 6 29Z" fill="#0e2850"/></svg>
+  <span><small>DRAG TOWARD</small><b id="planet-name"></b></span>
+</div>
 <div id="pickup-marker" class="hidden" aria-hidden="true"></div>
 <p id="pickup-hint" class="hidden"><span>Drag to the glowing scrap</span></p>
 <div id="countdown" class="hidden" aria-live="off"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="#12232dcc" stroke="#ffffff30" stroke-width="8"/><circle id="countdown-ring" cx="50" cy="50" r="44" fill="none" stroke="#ffd447" stroke-width="8" stroke-linecap="round" stroke-dasharray="276.46" stroke-dashoffset="0"/></svg><span id="countdown-n">10</span></div>
@@ -225,6 +231,7 @@ const TornadoGame = (() => {
 //#include game/rush.js
 //#include game/skins.js
 //#include game/shore-guide.js
+//#include game/planet-guide.js
 //#include game/11-app.js
 return { boot, beginRush, rushDay, TUNING, TYPES, GRAPHICS, makeGeometryBuilders, roundedBoxGeometry, generateWorld, createGame, stepGame, screenToGround, createRunStats, advanceRunTime, summarizeRun, formatDuration, formatPercent, finishAbsorb, checkTierUps, startSuperSize, timeUp, themeForLoop, themeInfo, themeScatter };
 })();

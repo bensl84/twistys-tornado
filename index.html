@@ -50,7 +50,7 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
 <head>
 <meta charset="utf-8">
 <title>Twisty’s Tornado</title>
-<meta name="twisty-build" content="2027-01-01-twisty-v35-shore">
+<meta name="twisty-build" content="2027-01-01-twisty-v36-planet">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-itunes-app" content="app-id=6838067563">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -429,7 +429,7 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
   #rush-results .game-actions button {min-height:44px}
 }
 
-#shore-status {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#shore-status, #planet-status {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #pickup-hint.shore span {font-size:clamp(13px,3.6vmin,17px);padding:7px 10px;line-height:1.2;text-wrap:balance}
 #beach-campaign {display:block;margin:0 auto 6px;min-height:44px;padding:6px 12px;border:1px solid #82c6cc80;
   background:#163b4a;border-radius:12px;color:#c6faff;font:700 15px system-ui;width:100%;cursor:pointer}
@@ -448,6 +448,22 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
   color:#bdffef;font-weight:700;padding-bottom:5px;
   background:linear-gradient(90deg,#6dffcb var(--growth),#ffffff30 var(--growth)) left bottom / 100% 3px no-repeat;
 }
+
+/* First planet compass lives between the existing thumb controls. */
+#planet-guide:not([hidden]) {
+  position:absolute; left:50%; bottom:calc(14px + env(safe-area-inset-bottom)); transform:translateX(-50%);
+  z-index:7; display:flex; align-items:center; gap:9px; width:max-content; max-width:calc(100% - 144px);
+  min-height:48px; box-sizing:border-box; padding:5px 16px 5px 7px; pointer-events:none;
+  background:#0d1635f2; border:1px solid #90f5ec; box-shadow:0 3px 15px #03082288; border-radius:26px;
+  color:white; font-size:17px; line-height:1.1; font-weight:800;
+}
+#planet-guide small {display:block; font-weight:700; font-size:10px; letter-spacing:.08em; color:#92eee8; margin-bottom:2px}
+#planet-bearing {width:34px; height:34px; flex:none; border-radius:50%; background:#9cfff1}
+#planet-guide.caught:not([hidden]) {padding:7px 15px; color:#18233e; background:#ffe08c; border-color:#fff3cd; text-align:center; font-size:15px}
+#planet-guide.caught :is(svg,small) {display:none}
+#planet-marker {position:absolute; z-index:5; top:0; left:0; margin:-22px; width:40px; height:40px; border:2px dashed #9cfff1;
+  border-radius:50%; pointer-events:none; filter:drop-shadow(0 1px 2px #001632)}
+#results .subtitle.planet {color:#ffe08c; font-weight:700}
 </style>
 </head>
 <body>
@@ -567,6 +583,12 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
 <div id="world-card" class="hidden" aria-live="polite"><div class="icon"></div><div class="name"></div></div>
 <div id="toast" class="hidden" aria-live="polite"></div>
 <span id="shore-status" role="status" aria-live="polite" aria-atomic="true"></span>
+<span id="planet-status" role="status" aria-live="polite" aria-atomic="true"></span>
+<div id="planet-marker" hidden aria-hidden="true"></div>
+<div id="planet-guide" role="img" hidden>
+  <svg id="planet-bearing" aria-hidden="true" viewBox="0 0 36 36"><path d="M18 4 30 29 18 23 6 29Z" fill="#0e2850"/></svg>
+  <span><small>DRAG TOWARD</small><b id="planet-name"></b></span>
+</div>
 <div id="pickup-marker" class="hidden" aria-hidden="true"></div>
 <p id="pickup-hint" class="hidden"><span>Drag to the glowing scrap</span></p>
 <div id="countdown" class="hidden" aria-live="off"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="#12232dcc" stroke="#ffffff30" stroke-width="8"/><circle id="countdown-ring" cx="50" cy="50" r="44" fill="none" stroke="#ffd447" stroke-width="8" stroke-linecap="round" stroke-dasharray="276.46" stroke-dashoffset="0"/></svg><span id="countdown-n">10</span></div>
@@ -4836,6 +4858,97 @@ function nextGoal(book,page) {
   const missing=items.find(item=>!item.found);
   return missing?'Find the '+missing.name.toLowerCase():'★ Collection complete';
 }
+// Only the eight solar orbits have names. Moons and spacecraft also orbit,
+// and several pieces of debris count toward Galaxy, but none is a planet.
+function firstPlanetTarget(g, current) {
+  let nearest = null, distance = Infinity;
+  for (const o of g.orbiters) {
+    if (!o.orbit.name) continue;
+    if (o.state === 1) return null; // The tidal animation already has the stage.
+    if (o.state !== 0 || o.size > g.power) continue;
+    const d = Math.hypot(o.x - g.pos.x, o.z - g.pos.z);
+    if (d < distance) { nearest = o; distance = d; }
+  }
+  // Orbit motion and tiny turns shouldn't flip the compass between neighbours.
+  // Yield when a newly edible planet is less than half as far away.
+  if (current && current.state === 0 && current.size <= g.power &&
+      Math.hypot(current.x - g.pos.x, current.z - g.pos.z) <= 2 * distance) return current;
+  return nearest;
+}
+
+function createPlanetGuide(THREE) {
+  const hint = document.getElementById('planet-guide');
+  const needle = document.getElementById('planet-bearing');
+  const label = document.getElementById('planet-name');
+  const marker = document.getElementById('planet-marker');
+  const live = document.getElementById('planet-status');
+  const point = new THREE.Vector3();
+  const directions = ['up','up and right','right','down and right','down','down and left','left','up and left'];
+  let active, target, announced, reward, until;
+  function hide() {
+    if (!hint.hidden) hint.hidden = true;
+    if (!marker.hidden) marker.hidden = true;
+  }
+  function start(game, collected) {
+    hide();
+    active = game.stage === 'solar' && !SOLAR_ORBITS.some(p => collected[p.id]);
+    target = announced = reward = null;
+    hint.classList.remove('caught');
+    live.textContent = '';
+  }
+  function caught(g, o) {
+    if (!active || !o.orbit?.name || g.timedOut) return;
+    active = false;
+    reward = o.orbit.name;
+    until = g.levelT + 2.7;
+    live.textContent = 'First planet! You swallowed '+reward+'!';
+    hint.classList.add('caught');
+    label.textContent = 'You swallowed '+reward+'!';
+    hint.setAttribute('aria-label',label.textContent);
+    marker.hidden = true;
+    return reward;
+  }
+  function update(g, renderer) {
+    if (!active && !reward) return;
+    // Give the Sun and its countdown the whole screen. The result keeps
+    // the first planet's name even if the player caught it at the buzzer.
+    if (g.won || g.superSized || g.timedOut || g.overview || g.levelLimit-g.levelT<=TUNING.SUPER_SIZE_AT_S) {
+      hide();
+      return;
+    }
+    if (reward) {
+      if (g.levelT >= until) { hide(); reward = null; return; }
+      if (hint.hidden) hint.hidden = false;
+      return;
+    }
+    target = firstPlanetTarget(g, target);
+    if (!target) { if (!hint.hidden) hide(); return; }
+    // Project the ground bearing through the camera pitch. Unlike projecting
+    // a distant point, this still points down for a planet behind the camera.
+    const dx = target.x-g.pos.x, dz = target.z-g.pos.z;
+    const angle = Math.atan2(dx,-dz*Math.sin(g.camPitch));
+    const name = target.orbit.name;
+    const direction = directions[(Math.round(angle*4/Math.PI)+8)%8];
+    const description = 'Drag '+direction+' toward '+name;
+    if (hint.getAttribute('aria-label') !== description) hint.setAttribute('aria-label',description);
+    if (!announced) { live.textContent = description; announced = true; }
+    if (label.textContent !== name) label.textContent = name;
+    needle.style.transform = 'rotate('+angle.toFixed(3)+'rad)';
+    if (hint.hidden) hint.hidden = false;
+    const {camera,width,height} = renderer;
+    point.set(target.x,target.size*.5,target.z).applyMatrix4(camera.matrixWorldInverse);
+    const radius = clamp(6 + target.size*height*camera.projectionMatrix.elements[5]/(-4*point.z),18,68);
+    point.applyMatrix4(camera.projectionMatrix);
+    const x = (point.x+1)*width/2, y = (1-point.y)*height/2;
+    // Keep the small sight clear of the stats, map and bottom buttons.
+    const pad = radius+4;
+    const visible = Math.abs(point.z)<1 && x>pad && x<width-pad && y>pad && y<height-74-pad &&
+      (x>234+pad || y>194+pad) && (x<width-80-pad || y>80+pad);
+    if (marker.hidden === visible) marker.hidden = !visible;
+    if (visible) marker.style.transform = 'translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px) scale('+(radius/22).toFixed(2)+')';
+  }
+  return {start,update,hide,caught};
+}
 // =====================================================================================================
 // APP: wires input, loop, renderer, audio, and the self-test harness.
 // =====================================================================================================
@@ -4849,6 +4962,7 @@ function boot() {
   const origErr = console.error.bind(console); console.error = (...a) => { consoleErrors++; errors.push(a.map(String).join(' ')); origErr(...a); };
 
   const app = { G: null, R: null, audio: createAudio(), running: false, simMode: false, contextLost: false, raf: 0, acc: 0, last: 0 };
+  const planets = createPlanetGuide(THREE);
   const cam = { x: 0, y: 0, z: 0, pitch: 0, fov: TUNING.FOV, aspect: 1 };
   const groundPt = { x: 0, z: 0 };
   function camState() { const G = app.G; cam.x = G.camPos.x; cam.y = G.camPos.y; cam.z = G.camPos.z; cam.pitch = G.camPitch; cam.fov = TUNING.FOV + G.fovPunch; cam.aspect = app.R.width / app.R.height; return cam; }
@@ -4926,6 +5040,7 @@ function boot() {
     if (G.stageDef.last && !app.simMode) {
       if (app.steeredTown) announceSkins(skins.completed(themeForLoop(app.loop)));
       app.finishedWorld = app.loop;
+      app.finishedPlanet = app.firstPlanet;
       app.finishedFinds = runFinds;
       if (app.loop !== Discoveries.beach) app.loop = Math.min(lastWorld, app.loop + 1);
       if (app.loop !== Discoveries.beach && app.loop > app.unlocked) {
@@ -5002,7 +5117,8 @@ function boot() {
   function watchDiscoveries(game) {
     const town = game.stage === 'town';
     const page = town ? app.loop : Discoveries.space;
-    if (town) { runFinds = 0; app.steeredTown = false; }
+    planets.start(game,book[Discoveries.space]);
+    if (town) { runFinds = 0; app.steeredTown = false; app.firstPlanet = null; }
     function showGoal() {
       const goals = Discoveries.goals(book, page);
       const goal = goals.find(g => !g.done && game.stageDef.byId[g.id]);
@@ -5022,6 +5138,9 @@ function boot() {
       window.TwistyMetrics?.rush?.('combo',game.stage,game.tier,game.comboCount);
       const first = !book[page][id];
       if (!Discoveries.collect(book, page, id)) return;
+      if (game.stage === 'solar' && !app.firstPlanet && game.objs[event.id].orbit?.name) {
+        app.firstPlanet = planets.caught(game,game.objs[event.id]);
+      }
       if (first) runFinds++;
       writeStore(BOOK_KEY, JSON.stringify(book));
       showGoal();
@@ -5205,7 +5324,10 @@ function boot() {
     fillLevelTable(app.completedLevels||{});
     // The biggest black hole pulls you in on Long.
     document.getElementById('results-title').textContent = app.completedSwallowed ? 'Swallowed by the black hole!' : 'What a whirlwind!';
-    document.getElementById('results-subtitle').textContent = app.completedSwallowed ? 'You reached the biggest black hole, and it was hungrier than you' : 'Your journey from '+Discoveries.worlds[app.finishedWorld].name+' to universe';
+    const subtitle=document.getElementById('results-subtitle');
+    subtitle.classList.toggle('planet',!!app.finishedPlanet);
+    subtitle.textContent = app.finishedPlanet ? '★ First planet! You swallowed '+app.finishedPlanet+'!' :
+      app.completedSwallowed ? 'You reached the biggest black hole, and it was hungrier than you' : 'Your journey from '+Discoveries.worlds[app.finishedWorld].name+' to universe';
     pauseButton.classList.add('hidden');
     results.classList.remove('hidden');updateRunHud();
     document.getElementById('result-details').scrollTop = 0;
@@ -5354,6 +5476,7 @@ function boot() {
     if(!app.G||app.G.stage==='town'||app.resultsOpen||app.finale)return;
     app.arriving=false;
     app.G.overview=!app.G.overview;releaseInput();app.acc=0;
+    planets.hide();
     const button=document.getElementById('space-map');button.setAttribute('aria-pressed',String(app.G.overview));button.setAttribute('aria-label',app.G.overview?'Return to game':'Show space overview');
     const caption=document.getElementById('map-caption'),copy={solar:['The Solar System','Eight planets · One star · Worlds in motion'],galaxy:['The Milky Way','Our home galaxy · A barred spiral of stars, gas and dust'],universe:['The Cosmic Web','Galaxies gather in clusters and filaments around immense voids']}[app.G.stage];
     caption.querySelector('h1').textContent=copy[0];caption.querySelector('p').textContent=copy[1];caption.classList.toggle('hidden',!app.G.overview);document.getElementById('map-note').classList.toggle('hidden',!app.G.overview);
@@ -5433,6 +5556,7 @@ function boot() {
     }
   });
   function syncPause() {
+    planets.hide();
     window.TwistyMetrics?.checkpoint();
     app.last = performance.now();
     app.acc = 0;
@@ -5499,6 +5623,7 @@ function boot() {
     app.R.render();
     updateRunHud();
     updatePickupGuide();
+    if (Gn.stage === 'solar' && !app.arriving && !app.finale && !app.resultsOpen) planets.update(Gn,app.R);
   }
   function startLive(restart=false) {
     releaseInput();

@@ -11,6 +11,7 @@ function boot() {
   const origErr = console.error.bind(console); console.error = (...a) => { consoleErrors++; errors.push(a.map(String).join(' ')); origErr(...a); };
 
   const app = { G: null, R: null, audio: createAudio(), running: false, simMode: false, contextLost: false, raf: 0, acc: 0, last: 0 };
+  const planets = createPlanetGuide(THREE);
   const cam = { x: 0, y: 0, z: 0, pitch: 0, fov: TUNING.FOV, aspect: 1 };
   const groundPt = { x: 0, z: 0 };
   function camState() { const G = app.G; cam.x = G.camPos.x; cam.y = G.camPos.y; cam.z = G.camPos.z; cam.pitch = G.camPitch; cam.fov = TUNING.FOV + G.fovPunch; cam.aspect = app.R.width / app.R.height; return cam; }
@@ -88,6 +89,7 @@ function boot() {
     if (G.stageDef.last && !app.simMode) {
       if (app.steeredTown) announceSkins(skins.completed(themeForLoop(app.loop)));
       app.finishedWorld = app.loop;
+      app.finishedPlanet = app.firstPlanet;
       app.finishedFinds = runFinds;
       if (app.loop !== Discoveries.beach) app.loop = Math.min(lastWorld, app.loop + 1);
       if (app.loop !== Discoveries.beach && app.loop > app.unlocked) {
@@ -170,7 +172,8 @@ function boot() {
   function watchDiscoveries(game) {
     const town = game.stage === 'town';
     const page = town ? app.loop : Discoveries.space;
-    if (town) { runFinds = 0; app.steeredTown = false; }
+    planets.start(game,book[Discoveries.space]);
+    if (town) { runFinds = 0; app.steeredTown = false; app.firstPlanet = null; }
     function showGoal() {
       const goals = Discoveries.goals(book, page);
       const goal = goals.find(g => !g.done && game.stageDef.byId[g.id]);
@@ -190,6 +193,9 @@ function boot() {
       window.TwistyMetrics?.rush?.('combo',game.stage,game.tier,game.comboCount);
       const first = !book[page][id];
       if (!Discoveries.collect(book, page, id)) return;
+      if (game.stage === 'solar' && !app.firstPlanet && game.objs[event.id].orbit?.name) {
+        app.firstPlanet = planets.caught(game,game.objs[event.id]);
+      }
       if (first) runFinds++;
       writeStore(BOOK_KEY, JSON.stringify(book));
       showGoal();
@@ -373,7 +379,10 @@ function boot() {
     fillLevelTable(app.completedLevels||{});
     // The biggest black hole pulls you in on Long.
     document.getElementById('results-title').textContent = app.completedSwallowed ? 'Swallowed by the black hole!' : 'What a whirlwind!';
-    document.getElementById('results-subtitle').textContent = app.completedSwallowed ? 'You reached the biggest black hole, and it was hungrier than you' : 'Your journey from '+Discoveries.worlds[app.finishedWorld].name+' to universe';
+    const subtitle=document.getElementById('results-subtitle');
+    subtitle.classList.toggle('planet',!!app.finishedPlanet);
+    subtitle.textContent = app.finishedPlanet ? '★ First planet! You swallowed '+app.finishedPlanet+'!' :
+      app.completedSwallowed ? 'You reached the biggest black hole, and it was hungrier than you' : 'Your journey from '+Discoveries.worlds[app.finishedWorld].name+' to universe';
     pauseButton.classList.add('hidden');
     results.classList.remove('hidden');updateRunHud();
     document.getElementById('result-details').scrollTop = 0;
@@ -522,6 +531,7 @@ function boot() {
     if(!app.G||app.G.stage==='town'||app.resultsOpen||app.finale)return;
     app.arriving=false;
     app.G.overview=!app.G.overview;releaseInput();app.acc=0;
+    planets.hide();
     const button=document.getElementById('space-map');button.setAttribute('aria-pressed',String(app.G.overview));button.setAttribute('aria-label',app.G.overview?'Return to game':'Show space overview');
     const caption=document.getElementById('map-caption'),copy={solar:['The Solar System','Eight planets · One star · Worlds in motion'],galaxy:['The Milky Way','Our home galaxy · A barred spiral of stars, gas and dust'],universe:['The Cosmic Web','Galaxies gather in clusters and filaments around immense voids']}[app.G.stage];
     caption.querySelector('h1').textContent=copy[0];caption.querySelector('p').textContent=copy[1];caption.classList.toggle('hidden',!app.G.overview);document.getElementById('map-note').classList.toggle('hidden',!app.G.overview);
@@ -616,6 +626,7 @@ function boot() {
   document.addEventListener('twisty-pause', syncPause);
 //#end
   function syncPause() {
+    planets.hide();
     window.TwistyMetrics?.checkpoint();
     app.last = performance.now();
     app.acc = 0;
@@ -682,6 +693,7 @@ function boot() {
     app.R.render();
     updateRunHud();
     updatePickupGuide();
+    if (Gn.stage === 'solar' && !app.arriving && !app.finale && !app.resultsOpen) planets.update(Gn,app.R);
   }
   function startLive(restart=false) {
     releaseInput();

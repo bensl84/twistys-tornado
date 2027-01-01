@@ -70,3 +70,29 @@ test('other stages remain orbit-free and all four stages retain their goals',()=
     if(id!=='solar')assert.equal(g.orbiters.length,0);
   }
 });
+
+test('first planet uses the actual size limit, stays stable and yields during capture',()=>{
+  const choose=vm.runInNewContext(readFileSync(new URL('../src/game/planet-guide.js',import.meta.url),'utf8')+'\nfirstPlanetTarget;');
+  const g=game.createGame(12,'solar');
+  const body=id=>g.orbiters.find(o=>o.type.id===id);
+  const mercury=body('mercury'), mars=body('mars');
+  assert.equal(choose(g,null),null,'spacecraft and small moons do not count');
+  g.power=mercury.size-.01;
+  assert.equal(choose(g,null),null);
+  g.power=mercury.size;
+  assert.equal(choose(g,null),mercury);
+  g.power=mars.size;
+  const between=t=>{
+    g.pos.x=mercury.x+t*(mars.x-mercury.x);
+    g.pos.z=mercury.z+t*(mars.z-mercury.z);
+  };
+  between(.51);
+  assert.equal(choose(g,null),mars);
+  assert.equal(choose(g,mercury),mercury,'minor orbit or finger movement keeps the name');
+  between(.85);
+  assert.equal(choose(g,mercury),mars,'a much closer alternative wins');
+  mars.state=1;
+  assert.equal(choose(g,mercury),null);
+  mars.state=2;
+  assert.equal(choose(g,mars),mercury);
+});

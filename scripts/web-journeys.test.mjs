@@ -15,6 +15,15 @@ try {
 const url = new URL('../index.html', import.meta.url).href;
 const store = 'https://apps.apple.com/us/app/twistys-tornado/id6838067563';
 
+test('the browser tab uses a real icon inside the demo directory', () => {
+  const page = readFileSync(new URL(url), 'utf8');
+  const icon = page.match(/<link rel="icon"[^>]* href="([^"]+)"/)?.[1];
+  assert.equal(icon, 'icon-192.png');
+  const png = readFileSync(new URL(icon, url));
+  assert.equal(png.toString('hex', 0, 8), '89504e470d0a1a0a');
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [192, 192]);
+});
+
 test('a stale page cannot replace the working offline game during a rollout', async () => {
   const script = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   const page = readFileSync(new URL(url), 'utf8');
@@ -34,6 +43,7 @@ test('a stale page cannot replace the working offline game during a rollout', as
           const urls = requests.map(r => r.url);
           assert.ok(urls.includes(new URL('./', location).href));
           assert.ok(urls.includes(new URL('./index.html', location).href));
+          assert.ok(urls.includes(new URL('./icon-192.png', location).href));
         },
         match: async path => new Response(path === stale ? page.replace(version, 'stale') : page),
       }),

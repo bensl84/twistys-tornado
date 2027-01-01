@@ -52,8 +52,23 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
 <title>Twisty’s Tornado</title>
 <!--#ios-->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:">
-<!--#end-->
 <meta name="twisty-build" content="2026-12-14-twisty-v24-meadow">
+<!--#end-->
+<!--#web-->
+<meta name="twisty-build" content="2027-01-01-twisty-v25-store">
+<meta name="description" content="Steer a tiny tornado with one finger. Scoop up leaves, grow into a black hole and swallow planets. Play here or get Twisty free on iPhone and iPad.">
+<link rel="canonical" href="https://bensl84.github.io/twistys-tornado/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://bensl84.github.io/twistys-tornado/">
+<meta property="og:title" content="Twisty’s Tornado">
+<meta property="og:description" content="First a leaf. Then a planet. Play a round in your browser or play offline on iPhone and iPad.">
+<meta property="og:image" content="https://bensl84.github.io/twistys-tornado/docs/twisty-play.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Twisty’s black hole pulling in Saturn during a game.">
+<meta name="twitter:card" content="summary_large_image">
+<noscript><style>#start, #mute, #rotate { display:none !important; }</style></noscript>
+<!--#end-->
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <!--#web-->
 <meta name="apple-itunes-app" content="app-id=6838067563">
@@ -69,8 +84,7 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
 <!--#include style.css-->
 <!--#include book.css-->
 <!--#web-->
-  .ios-download { display:flex; align-items:center; justify-content:center; min-height:44px; margin:12px 0; padding:0 10px; border-radius:14px; background:#203f4c; color:#b5efca; text-align:center; font-size:15px; font-weight:700; touch-action:manipulation; }
-  .ios-download:focus-visible { outline:3px solid #ffd447; outline-offset:3px; }
+<!--#include store.css-->
 <!--#end-->
 <!--#ios-->
 <!--#include ios.css-->
@@ -93,7 +107,7 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
       <div class="result-row"><h2>Black hole</h2><span id="result-blackhole-time" class="time">0:00</span><span class="mass-label">Game-universe mass consumed</span><span id="result-blackhole-mass" class="mass">0.0%</span></div>
       <div class="result-row"><h2>Total</h2><span id="result-total-time" class="time">0:00</span><span class="mass-label">Combined consumption score</span><span id="result-total-mass" class="mass">0.0%</span></div>
 <!--#web-->
-      <a class="ios-download" href="https://apps.apple.com/us/app/twistys-tornado/id6838067563" target="_blank" rel="noopener noreferrer">Get Twisty’s free on iPhone &amp; iPad ↗</a>
+      <a class="ios-download" href="https://apps.apple.com/us/app/twistys-tornado/id6838067563" target="_blank" rel="noopener noreferrer">Get Twisty free on the App Store ↗</a>
 <!--#end-->
       <div id="result-levels"><h2 id="result-levels-title">Level times</h2><table><thead><tr><th>Level</th><th>This run</th><th>Best</th></tr></thead><tbody id="result-levels-body"></tbody></table></div>
       <p id="result-clock-help"></p>
@@ -113,6 +127,9 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
 <div id="map-note" class="hidden">An illustrated universe • Sizes, distances and orbits are simplified for play • Tap ◎ to return</div>
 <div id="start" aria-label="Pick a tornado color to start">
   <h1 class="game-title">Twisty’s Tornado</h1>
+<!--#web-->
+  <p class="scale-hint">First a leaf. Then a planet.</p>
+<!--#end-->
   <button type="button" id="world-book" class="book-link" aria-haspopup="dialog">
     <span id="world-choice"></span><span class="book-caption">Worlds &amp; collection book ›</span>
   </button>
@@ -136,6 +153,16 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
     <button type="button" data-timer="long" aria-pressed="false" aria-label="Long: 4 minutes for the town, 3 minutes for each space level"><svg class="clock" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor" stroke="currentColor" stroke-width="2.5"/></svg>Long</button>
   </div>
   <p id="timer-summary"></p>
+<!--#web-->
+  <a class="ios-download" href="https://apps.apple.com/us/app/twistys-tornado/id6838067563" target="_blank" rel="noopener noreferrer">
+    <img src="icon-180.png" width="40" height="40" alt="">
+    <span>Free on iPhone &amp; iPad <span aria-hidden="true">↗</span><small>App Store · Offline play · No ads</small></span>
+  </a>
+  <div class="phone-code" aria-hidden="true">
+    <img alt="" width="123" height="123" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAM0AAADNCAYAAAAbvPRpAAAABHNCSVQICAgIfAhkiAAAAAFzUkdCAK7OHOkAAATdSURBVHic7d3RldMwEIZRlkMDdEED9F8ADdAFJYQG9KAfiZlx9t5n4jhhv6NjRZY/Xq/X6wuw7Wv3CcDTiAZCooGQaCAkGgiJBkKigZBoICQaCIkGQqKBkGggJBoIiQZCooGQaCAkGgiJBkKigdC32wf8/uPn7UP+sz+/f/3za1efY3W8is978r63z3n3O32Xv4MVIw2ERAMh0UBINBC6PhGwcvtCbOXkwvP2hfHti+DdSYmK156Y/newy0gDIdFASDQQEg2ESiYCVip+lb5t0i/pXSsRbnvi34GRBkKigZBoICQaCLVNBEx3+5f+rgveSUv034WRBkKigZBoICQaCJkI+A/34K90Le8/0fW+0xlpICQaCIkGQqKBUNtEwKTl/atzuX1+kzb86/oOVp44sWCkgZBoICQaCIkGQiUTAU9cnn7y1IDb/25X1/k98UkCJ4w0EBINhEQDIdFA6OP1er26T2KiilsDbrt9q8Ht7+BdGGkgJBoIiQZCooHQ9RUBFffCVyyp333tpE0Ap+8l8C57DhhpICQaCIkGQqKB0KhbAyou3LsmJXZ1bVJ4+7vqug2gYrLBSAMh0UBINBASDYSuTwR0LZXfPV7FxELFff4rXZMXXefctZrASAMh0UBINBASDYQe+fjA20vqK5xc3O5+3q6nC1TcbjHpFgIjDYREAyHRQEg0ECrZLLDrgrLil+XpTw1YmbTz//Rf/1eMNBASDYREAyHRQOj6RMCk3fF3vcvF/O7xJk24dH2OE0YaCIkGQqKBkGgg9MgVAbsmXaB2XchOuiDfVbGy4YSRBkKigZBoICQaCLU9PrBiR/9dFasYTr6Xk4v0d5kMmcRIAyHRQEg0EBINhNoeHzjp8XcVj8mb9HSBlUn35U86lxUjDYREAyHRQEg0ECrZI+CJG8Ltmr754Mn7nujaX8CtATCQaCAkGgiJBkJtmwV2XbR2bcZXMTlw8tpJ+xqsVPyf7zLSQEg0EBINhEQDobbNAndN2r1/0vFum/Q97/LUAHgI0UBINBASDYTabg3YfW2FSUv5pz9h4eR4t7k1AB5CNBASDYREA6FHrgioOJdJz7y//ct3160GK1YEwCcgGgiJBkKigdCoPQK6HilYsYrhiedy8h4npm8gaKSBkGggJBoIiQZC41cE7Oq6KOxanj7p1oCK13pqADyYaCAkGgiJBkLfbh9w0uPvJu2OX/G+XXssnLzvpNtGdhlpICQaCIkGQqKBUMmKgEm6Viec6HpaQdcEzsm57L72hJEGQqKBkGggJBoIlawI6LK6AJy0sd3J8Sr2HDgxacLgNiMNhEQDIdFASDQQuj4RsDLpnvlJExUrFZ+jYnKga5KjgpEGQqKBkGggJBoIlUwErHTdG961b0DXPf0V71txvJPv1K0B0Ew0EBINhEQDobaJgC5dmwo+cXPE3YvvJ57fCSMNhEQDIdFASDQQ+nQTAV2Pq5u+3P32+VXsB7D7WisCoJloICQaCIkGQtefGvAum9N1vcfu+07S9Ri/LkYaCIkGQqKBkGggVLIiYNKFbNeS/65/t3L7tSfv0fU5ThhpICQaCIkGQqKB0PUVAfDujDQQEg2ERAMh0UBINBASDYREAyHRQEg0EBINhEQDIdFASDQQEg2ERAMh0UBINBASDYREA6G/PdUoO5tdrzoAAAAASUVORK5CYII=">
+    Scan for the app
+  </div>
+<!--#end-->
 </div>
 <!--#web-->
 <button id="web-pause" class="corner-control pause-control hidden" type="button" aria-label="Pause game">Ⅱ</button>
@@ -158,12 +185,25 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
 <div id="countdown" class="hidden" aria-live="off"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="#12232dcc" stroke="#ffffff30" stroke-width="8"/><circle id="countdown-ring" cx="50" cy="50" r="44" fill="none" stroke="#ffd447" stroke-width="8" stroke-linecap="round" stroke-dasharray="276.46" stroke-dashoffset="0"/></svg><span id="countdown-n">10</span></div>
 <svg id="goal-arrow" class="hidden" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 L56 40 L40 40 L40 58 L24 58 L24 40 L8 40 Z" fill="#ffd447" stroke="#12232d" stroke-width="3" stroke-linejoin="round"/></svg>
 <!--#web-->
-<noscript><div id="nojs" style="position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:24px;background:#1c2a36;color:#f2e9d8;font-size:22px;line-height:1.5;text-align:center;">This viewer cannot run the game (scripts are off). Open it in Safari instead: <br><a href="https://bensl84.github.io/twistys-tornado/" style="color:#ffd447;font-size:22px;">bensl84.github.io/twistys-tornado</a></div></noscript>
+<noscript>
+  <div id="nojs" class="play-help">
+    <h1>Twisty’s Tornado</h1>
+    <p>Turn on JavaScript to play in your browser.</p>
+    <a href="https://bensl84.github.io/twistys-tornado/">Open the web game</a>
+    <a class="ios-download" href="https://apps.apple.com/us/app/twistys-tornado/id6838067563" target="_blank" rel="noopener noreferrer">Get Twisty free on the App Store ↗</a>
+  </div>
+</noscript>
+<div id="fail" class="play-help hidden">
+  <h1>Twisty’s Tornado</h1>
+  <p id="failure-message"></p>
+  <a href="https://bensl84.github.io/twistys-tornado/">Open the web game in Safari</a>
+  <a class="ios-download" href="https://apps.apple.com/us/app/twistys-tornado/id6838067563" target="_blank" rel="noopener noreferrer">Get Twisty free on the App Store ↗</a>
+</div>
 <!--#end-->
 <!--#ios-->
 <noscript>Twisty’s Tornado needs JavaScript to play.</noscript>
-<!--#end-->
 <div id="fail" class="hidden" style="position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:24px;background:#1c2a36;color:#f2e9d8;font-size:22px;line-height:1.5;text-align:center;"></div>
+<!--#end-->
 <div id="fade" style="position:absolute;inset:0;z-index:15;background:#000;opacity:0;pointer-events:none;"></div>
 <div id="rotate" aria-label="Rotate the iPad sideways">
   <svg viewBox="0 0 100 100" aria-hidden="true"><rect x="30" y="12" width="40" height="76" rx="6" fill="#f2e9d8" stroke="#8a7a60" stroke-width="4"/><circle cx="50" cy="80" r="3" fill="#8a7a60"/></svg>
@@ -203,9 +243,6 @@ TornadoGame.boot();
 // Offline on the home screen: register the service worker (see sw.js; bump BUILD there on every deploy).
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('./sw.js').catch(function () {});
-  // When a newer worker takes over (a redeploy), reload once so the page matches its cache.
-  var hadController = !!navigator.serviceWorker.controller, reloaded = false;
-  navigator.serviceWorker.addEventListener('controllerchange', function () { if (hadController && !reloaded) { reloaded = true; location.reload(); } });
 }
 //#end
 </script>

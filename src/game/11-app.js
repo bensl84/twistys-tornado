@@ -340,11 +340,18 @@ function boot() {
     if (F.t < tEnd) { setFade(1 - (F.t - tDark) / T.FINALE_FLASH_S, true); return; }
     setFade(0, false); app.finale = null;showResults();
   }
+//#web
+  let menuReady = false;
+//#end
   function onResize() {
     if (!app.R) return;
     const w = Math.max(1, window.innerWidth), h = Math.max(1, window.innerHeight);
     app.R.resize(w, h);
     if(app.resultsOpen){app.R.update(app.G,0);app.R.render();}
+//#web
+    // A resize clears the canvas. The start screen has no running frame loop to repaint it.
+    else if (menuReady && !app.contextLost && !startEl.classList.contains('hidden')) app.R.render();
+//#end
   }
   window.addEventListener('resize', onResize);
   document.getElementById('space-map').addEventListener('click',()=>{
@@ -399,8 +406,12 @@ function boot() {
   window.addEventListener('mouseup', e => { if (mouseDown && e.button === 0) releaseInput(); });
   window.addEventListener('blur', releaseInput);
   document.addEventListener('gesturestart', e => e.preventDefault());
+//#ios
   document.addEventListener('touchmove', e => { if (e.target !== canvas&&!e.target.closest('#results,.discovery-book')) e.preventDefault(); }, touchOpts);
+//#end
 //#web
+  // Short browser windows can scroll the menu and the static graphics fallback.
+  document.addEventListener('touchmove', e => { if (e.target !== canvas&&!e.target.closest('#results,.discovery-book,#start,.play-help')) e.preventDefault(); }, touchOpts);
   const pauseButton = document.getElementById('web-pause');
   const pauseMenu = document.getElementById('pause-menu');
   const gamePaused = () => pauseMenu.open;
@@ -498,13 +509,15 @@ function boot() {
   // Start = pick a color. Five discs; tapping one is the single start tap.
   function pickFrom(e) { const d = e.target && e.target.closest ? e.target.closest('[data-color]') : null; if (d) app.colorId = d.getAttribute('data-color'); return !!d; }
 //#web
-  startEl.addEventListener('touchend', e => { if (e.target.closest('#metrics-parent,#timer-pick,#world-book')) return; e.preventDefault(); if (app.simMode || !pickFrom(e)) return; startLive(); }, touchOpts);
+  // Let the browser follow the actual link, including taps on its icon and text.
+  const startControls = '#metrics-parent,#timer-pick,#world-book,.ios-download';
+  startEl.addEventListener('touchend', e => { if (e.target.closest(startControls)) return; e.preventDefault(); if (app.simMode || !pickFrom(e)) return; startLive(); }, touchOpts);
 //#end
 //#ios
   startEl.addEventListener('touchend', e => { if (e.target.closest('#ios-privacy,#timer-pick,#world-book')) return; e.preventDefault(); if (app.simMode || !pickFrom(e)) return; startLive(); }, touchOpts);
 //#end
 //#web
-  startEl.addEventListener('click', e => { if (e.target.closest('#metrics-parent,#timer-pick,#world-book') || app.simMode || !pickFrom(e)) return; startLive(); });
+  startEl.addEventListener('click', e => { if (e.target.closest(startControls) || app.simMode || !pickFrom(e)) return; startLive(); });
 //#end
 //#ios
   startEl.addEventListener('click', e => { if (e.target.closest('#ios-privacy,#timer-pick,#world-book') || app.simMode || !pickFrom(e)) return; startLive(); });
@@ -515,7 +528,8 @@ function boot() {
   function showFailure(msg) {
     const f = document.getElementById('fail'); if (!f) return;
 //#web
-    f.innerHTML = msg + '<br>Open the game in Safari: <a href="https://bensl84.github.io/twistys-tornado/" style="color:#ffd447;font-size:22px;">bensl84.github.io/twistys-tornado</a>';
+    document.getElementById('failure-message').textContent = msg;
+    muteBtn.classList.add('hidden');
 //#end
 //#ios
     f.textContent = msg;
@@ -524,6 +538,9 @@ function boot() {
   }
   try { newGame(1, {}); app.R.render(); }
   catch (e) { console.error('boot failed', e); showFailure('This viewer could not start 3D graphics (' + String(e && e.message || e).slice(0, 80) + ').'); }
+//#web
+  menuReady = true;
+//#end
 
   // =====================================================================================================
   // SELF-TEST HARNESS — window.__sim(seed, seconds, opts) -> telemetry JSON.

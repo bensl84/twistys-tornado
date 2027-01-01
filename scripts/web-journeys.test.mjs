@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 
 const require = createRequire(import.meta.url);
 let playwright;
@@ -11,6 +13,40 @@ try {
   playwright = require(process.env.PLAYWRIGHT_PATH);
 }
 const url = new URL('../index.html', import.meta.url).href;
+const store = 'https://apps.apple.com/us/app/twistys-tornado/id6838067563';
+
+test('a stale page cannot replace the working offline game during a rollout', async () => {
+  const script = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  const page = readFileSync(new URL(url), 'utf8');
+  const version = page.match(/name="twisty-build" content="([^"]+)"/)[1];
+  const location = new URL('https://example.org/twisty/sw.js');
+  for (const stale of ['./', './index.html', null]) {
+    let install, waiting = true, pending;
+    const removed = [];
+    const self = {
+      location,
+      addEventListener(type, listener) { if (type === 'install') install = listener; },
+      skipWaiting() { waiting = false; },
+    };
+    const caches = {
+      open: async () => ({
+        async addAll(requests) {
+          const urls = requests.map(r => r.url);
+          assert.ok(urls.includes(new URL('./', location).href));
+          assert.ok(urls.includes(new URL('./index.html', location).href));
+        },
+        match: async path => new Response(path === stale ? page.replace(version, 'stale') : page),
+      }),
+      async delete(name) { removed.push(name); },
+    };
+    runInNewContext(script, { self, caches, URL, Request });
+    install({ waitUntil(task) { pending = task; } });
+    if (stale) await assert.rejects(pending, /matching Twisty pages/);
+    else await pending;
+    assert.equal(waiting, true, 'an update must not interrupt a game on the previous worker');
+    assert.deepEqual(removed, stale ? ['twisty-' + version] : []);
+  }
+});
 
 function installFrameClock() {
   let now = 0;
@@ -199,10 +235,85 @@ test('Short and Long finish all four stages and the finale within 15 minutes eve
       const results = page.getByRole('dialog', { name: title });
       await results.waitFor({ state: 'visible' });
       assert.equal(await results.getByText('Level times · ' + mode).isVisible(), true);
+      assert.equal(await results.getByRole('link', { name: /App Store/ }).getAttribute('href'), store);
       console.info(`${mode}: ${run.elapsed} seconds from start through results at one frame per second near each deadline`);
       await results.getByRole('button', { name: 'Back to start' }).click();
     }
     assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('the App Store link works by touch without starting a run or displacing play', { timeout: 90_000 }, async () => {
+  const browser = await playwright.chromium.launch(process.env.BROWSER_EXECUTABLE
+    ? { executablePath: process.env.BROWSER_EXECUTABLE }
+    : { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  try {
+    const context = await browser.newContext({ hasTouch: true, isMobile: true, reducedMotion: 'reduce', deviceScaleFactor: 1 });
+    const visits = [];
+    // No external requests leave this test, including the new tab on explicit activation.
+    await context.route(/^https?:/, async route => {
+      visits.push([route.request().url(), route.request().headers().referer]);
+      await route.fulfill({ contentType: 'text/plain', body: 'App Store test destination' });
+    });
+    const page = await context.newPage();
+    await page.goto(url);
+    const link = page.getByRole('link', { name: /App Store/ });
+    assert.equal(await link.getAttribute('href'), store);
+    assert.equal(await link.getAttribute('rel'), 'noopener noreferrer');
+    assert.equal(await page.locator('.phone-code').isVisible(), false);
+    for (const [width, height] of [[320, 568], [568, 320], [320, 391], [375, 667], [585, 586]]) {
+      const before = await page.evaluate(() => window.__app.R.renderer.info.render.frame);
+      await page.setViewportSize({ width, height });
+      await page.waitForFunction(([w, h]) => window.__app.R.width === w && window.__app.R.height === h, [width, height]);
+      assert.ok(await page.evaluate(() => window.__app.R.renderer.info.render.frame) > before,
+        'the demo repaints the game behind the menu after rotation');
+      const controls = page.locator('#start .disc, #world-book, #timer-pick button, #start .ios-download, #mute');
+      assert.equal(await controls.count(), 11);
+      assert.deepEqual(await controls.evaluateAll(elements => elements.filter(el => {
+        const box = el.getBoundingClientRect();
+        return box.width < 44 || box.height < 44 || box.left < 0 || box.right > innerWidth ||
+          box.top < 0 || box.bottom > innerHeight || !el.contains(document.elementFromPoint(
+            box.x + box.width / 2, box.y + box.height / 2));
+      }).map(el => el.id || el.textContent)), [], width + '×' + height);
+      const collisions = await page.locator('#start button:not([hidden]), #start .ios-download, #mute, #timer-summary, #rotate, .game-title')
+        .evaluateAll(elements => {
+          const boxes = elements.filter(el => el.getClientRects().length).map(el => el.getBoundingClientRect());
+          return boxes.some((a, i) => boxes.slice(i + 1).some(b =>
+            a.right > b.left && a.left < b.right && a.top < b.bottom && a.bottom > b.top));
+        });
+      assert.equal(collisions, false, 'no overlapping start controls at ' + width + '×' + height);
+    }
+    assert.deepEqual(visits, []);
+    const [tab] = await Promise.all([context.waitForEvent('page'), link.locator('img').tap()]);
+    await tab.waitForLoadState();
+    assert.deepEqual(visits, [[store, undefined]]);
+    await tab.close();
+    assert.equal(await page.evaluate(() => window.__app.running), false);
+    await page.locator('button[data-color=teal]').tap();
+    await page.getByRole('button', { name: 'Pause game' }).waitFor();
+    assert.equal(await link.isVisible(), false);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('graphics and script failures still leave a direct App Store link', { timeout: 60_000 }, async () => {
+  const browser = await playwright.chromium.launch({
+    ...(process.env.BROWSER_EXECUTABLE ? { executablePath: process.env.BROWSER_EXECUTABLE } : {}),
+    args: ['--disable-webgl'],
+  });
+  try {
+    for (const javaScriptEnabled of [true, false]) {
+      const page = await browser.newPage({ javaScriptEnabled, viewport: { width: 320, height: 568 }, offline: true });
+      await page.goto(url);
+      const link = page.getByRole('link', { name: /App Store/ });
+      await link.waitFor({ timeout: 10_000 });
+      assert.equal(await link.getAttribute('href'), store);
+      assert.equal(await page.locator('#start').isVisible(), false);
+      await page.close();
+    }
   } finally {
     await browser.close();
   }

@@ -25,7 +25,11 @@ function boot() {
     G.finger.down = true; G.finger.x = groundPt.x; G.finger.z = groundPt.z;
     G.lastInputTick = G.tick; if (!wasDown) { G.lastResponseTick = -1; G.bestDF = Infinity; if (!app.simMode && app.running && !G.rush) window.TwistyMetrics?.start(G.stage,G.tier); }
   }
-  function lift() { if (app.G) app.G.finger.down = false; }
+  function lift() {
+    if (!app.G) return;
+    app.G.finger.down = false;
+    app.G.finger.shoreAt = 0;
+  }
 
   function newGame(seed, opts, stageId) {
     opts = opts || {};

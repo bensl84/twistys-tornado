@@ -341,3 +341,88 @@ test('steer by the visible planet compass from Farm and Beach, including a count
     }
   } finally {await browser.close();}
 });
+
+test('moving out to sea needs a real held return, and lift, pause and new headings cancel it', {timeout:150000}, async()=>{
+  const browser=await chromium.launch(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{args:['--enable-unsafe-swiftshader']});
+  try {
+    for(const [width,height] of [[375,667],[844,390]]){
+      const page=await browser.newPage({isMobile:true,hasTouch:true,offline:true,viewport:{width,height}});
+      const errors=[];
+      page.on('pageerror',e=>errors.push(e.message));
+      await page.addInitScript(frameClock,false);
+      await page.addInitScript(()=>{Date.now=()=>1700000000113;});
+      await page.goto(new URL('../index.html',import.meta.url).href);
+      const rows=await page.evaluate(()=>{
+        const canvas=document.getElementById('c'),click=id=>document.getElementById(id).click();
+        function touch(type,x=0,y=0){
+          const t=new Touch({target:canvas,identifier:3,clientX:innerWidth*x,clientY:innerHeight*y});
+          const touches=['touchend','touchcancel'].includes(type)?[]:[t];
+          canvas.dispatchEvent(new TouchEvent(type,{bubbles:true,cancelable:true,changedTouches:[t],touches}));
+        }
+        return ['pull','low hold','tap','drift','turn out','lateral','lift','cancel','pause','low side','reverse','reverse late','slide sideways'].map((action,n)=>{
+          if(n){click('web-pause');click('retry-run');}
+          else click('play-beach');
+          const g=__app.G;
+          step(10);
+          for(let i=30;i<330;i+=3){
+            touch(i===30?'touchstart':'touchmove',.44+.03*Math.sin(i/12),.24+.04*Math.sin(i/34));
+            step();
+          }
+          touch('touchend');step(12);
+          const start=g.pos.z;
+          if(!g.wet||start>0)throw Error('did not explore beyond the surf');
+          if(['reverse','reverse late','slide sideways'].includes(action)){
+            touch('touchstart',.5,.84);
+            if(action!=='reverse') {
+              step(16);
+              if(g.finger.z<15)throw Error('held press did not aim at shore');
+            }
+            for(let i=1;i<=30;i++){
+              if(action==='slide sideways')touch('touchmove',.5-.35*i/30,.84);
+              else touch('touchmove',.5,.84-.6*i/30);
+              step(1,1000/60);
+            }
+            if(g.finger.shoreAt||g.finger.z>10)throw Error('direction change did not cancel hold');
+          }else if(['tap','low hold','low side'].includes(action)){
+            touch('touchstart',action==='low side'?.19:.5,.84);
+            step(4);
+            if(g.finger.z>10)throw Error('short low press took over');
+            if(action==='tap')touch('touchend');
+          }else if(action!=='drift'){
+            for(let i=0;i<=8;i++){
+              touch(i?'touchmove':'touchstart',.5,.49+.35*i/8);
+              if(i<8)step();
+            }
+            step(6);
+            if(action==='turn out')touch('touchmove',.5,.18);
+            if(action==='lateral')touch('touchmove',.06,.56);
+            if(action==='lift')touch('touchend');
+            if(action==='cancel')touch('touchcancel');
+            if(action==='pause'){click('web-pause');step(10);click('resume-game');}
+          }
+          const x=g.pos.x;
+          let travel=0,maxFrame=0;
+          for(let i=0;i<240&&!g.waveNumber;i++){
+            const before=g.pos.z; step(); travel+=.05;
+            maxFrame=Math.max(maxFrame,Math.abs(g.pos.z-before));
+          }
+          const row={action,start,travel,z:g.pos.z,dx:g.pos.x-x,maxFrame,wet:g.wet,waves:g.waveNumber,down:g.finger.down};
+          touch('touchend');
+          return row;
+        });
+      });
+      for(const r of rows){
+        const expectReturn=['pull','low hold'].includes(r.action), label=JSON.stringify({width,...r});
+        assert.ok(r.maxFrame<2,label);
+        assert.equal(r.waves,expectReturn?1:0,label);
+        assert.equal(r.wet,!expectReturn,label);
+        if(expectReturn)assert.ok(r.travel>1&&r.z>15,label);
+        if(['tap','drift','lift','cancel','pause'].includes(r.action))assert.ok(!r.down,label);
+        if(r.action==='lateral')assert.ok(r.dx < -1,label);
+        if(['turn out','reverse','reverse late'].includes(r.action))assert.ok(r.z<r.start,label);
+      }
+      assert.deepEqual(errors,[]);
+      await page.close();
+    }
+  } finally {await browser.close();}
+});

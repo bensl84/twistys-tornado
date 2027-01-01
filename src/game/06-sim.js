@@ -139,6 +139,9 @@ function stepGame(G, clockSeconds = DT) {
   G.shake *= Math.exp(-T.SHAKE_DECAY * DT);
   // intent: the funnel top tilts toward the finger on the very next frame, even inside a hitstop
   if (G.finger.down) {
+    if (G.wet && G.finger.shoreAt && G.levelT >= G.finger.shoreAt) {
+      G.finger.z = Math.max(G.finger.z, shoreline(G.finger.x) + 2.5);
+    }
     const ix = G.finger.x - G.pos.x, iz = G.finger.z - G.pos.z; const id = Math.hypot(ix, iz);
     const nx = id > 1e-6 ? ix / id : 0, nz = id > 1e-6 ? iz / id : 0;
     if (G.lastResponseTick < G.lastInputTick && (Math.abs(nx - G.intent.x) > 1e-4 || Math.abs(nz - G.intent.z) > 1e-4 || id < 1e-6)) G.lastResponseTick = G.tick;

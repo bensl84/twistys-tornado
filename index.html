@@ -50,7 +50,7 @@ Cut (not measurable here): narrative framing, relatedness/social play, music ada
 <head>
 <meta charset="utf-8">
 <title>Twisty’s Tornado</title>
-<meta name="twisty-build" content="2027-01-01-twisty-v36-planet">
+<meta name="twisty-build" content="2027-01-01-twisty-v37-ocean">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-itunes-app" content="app-id=6838067563">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1860,6 +1860,9 @@ function stepGame(G, clockSeconds = DT) {
   G.shake *= Math.exp(-T.SHAKE_DECAY * DT);
   // intent: the funnel top tilts toward the finger on the very next frame, even inside a hitstop
   if (G.finger.down) {
+    if (G.wet && G.finger.shoreAt && G.levelT >= G.finger.shoreAt) {
+      G.finger.z = Math.max(G.finger.z, shoreline(G.finger.x) + 2.5);
+    }
     const ix = G.finger.x - G.pos.x, iz = G.finger.z - G.pos.z; const id = Math.hypot(ix, iz);
     const nx = id > 1e-6 ? ix / id : 0, nz = id > 1e-6 ? iz / id : 0;
     if (G.lastResponseTick < G.lastInputTick && (Math.abs(nx - G.intent.x) > 1e-4 || Math.abs(nz - G.intent.z) > 1e-4 || id < 1e-6)) G.lastResponseTick = G.tick;
@@ -2158,6 +2161,16 @@ function screenToGround(cam, sx, sy, w, h, out) {
 // cover several boat lengths, and the camera can still be looking out to sea.
 function aimBeachTouch(G, x, y, target) {
   const f = G.finger;
+  // After lifting at sea, a steady low centre hold can also mean "back".
+  // Never arm it on a passing drag, or keep it after a change of course.
+  if (!f.down) {
+    f.pressX = x;
+    f.pressY = y;
+    f.shoreAt = G.wet && y >= .8 && Math.abs(x-.5) < .12 ? G.levelT + .45 : 0;
+  }
+  // Compare with touchdown, not the last sample: tiny moves add up at 60 Hz.
+  const steady = Math.hypot(x-f.pressX, y-f.pressY) <= .04;
+  if (!steady) f.shoreAt = 0;
   if (!f.down || y < .5 || y < f.pullY) {
     f.pullX = x;
     f.pullY = y;
@@ -2167,11 +2180,11 @@ function aimBeachTouch(G, x, y, target) {
   const pull = dy > .2 && dy > dx;
   const sand = shoreline(target.x);
   // A fresh press low on the sand also works after lifting offshore.
-  const press = dx < .05 && Math.abs(dy) < .05 && Math.abs(target.x - G.pos.x) < 5 &&
+  const press = steady && Math.abs(target.x - G.pos.x) < 5 &&
     target.z > G.pos.z && sand - target.z < 6;
-  // Extend just this contact's destination, keeping the player's lateral aim.
-  // Normal steering, friction on lift and the crossing physics do the rest.
-  if ((pull || press) && sand - G.pos.z < 10) target.z = Math.max(target.z, sand + 2.5);
+  // A deliberate stroke aims at sand even beyond the camera's view.
+  // It only changes the destination. Travel, turning and pickups are normal.
+  if (pull || (press && sand - G.pos.z < 10)) target.z = Math.max(target.z, sand + 2.5);
 }
 
 // Renderer-only fragments. One draw call, with oldest pieces recycled during dense pickups.
@@ -4976,7 +4989,11 @@ function boot() {
     G.finger.down = true; G.finger.x = groundPt.x; G.finger.z = groundPt.z;
     G.lastInputTick = G.tick; if (!wasDown) { G.lastResponseTick = -1; G.bestDF = Infinity; if (!app.simMode && app.running && !G.rush) window.TwistyMetrics?.start(G.stage,G.tier); }
   }
-  function lift() { if (app.G) app.G.finger.down = false; }
+  function lift() {
+    if (!app.G) return;
+    app.G.finger.down = false;
+    app.G.finger.shoreAt = 0;
+  }
 
   function newGame(seed, opts, stageId) {
     opts = opts || {};

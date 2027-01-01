@@ -21,6 +21,16 @@ function screenToGround(cam, sx, sy, w, h, out) {
 // cover several boat lengths, and the camera can still be looking out to sea.
 function aimBeachTouch(G, x, y, target) {
   const f = G.finger;
+  // After lifting at sea, a steady low centre hold can also mean "back".
+  // Never arm it on a passing drag, or keep it after a change of course.
+  if (!f.down) {
+    f.pressX = x;
+    f.pressY = y;
+    f.shoreAt = G.wet && y >= .8 && Math.abs(x-.5) < .12 ? G.levelT + .45 : 0;
+  }
+  // Compare with touchdown, not the last sample: tiny moves add up at 60 Hz.
+  const steady = Math.hypot(x-f.pressX, y-f.pressY) <= .04;
+  if (!steady) f.shoreAt = 0;
   if (!f.down || y < .5 || y < f.pullY) {
     f.pullX = x;
     f.pullY = y;
@@ -30,10 +40,10 @@ function aimBeachTouch(G, x, y, target) {
   const pull = dy > .2 && dy > dx;
   const sand = shoreline(target.x);
   // A fresh press low on the sand also works after lifting offshore.
-  const press = dx < .05 && Math.abs(dy) < .05 && Math.abs(target.x - G.pos.x) < 5 &&
+  const press = steady && Math.abs(target.x - G.pos.x) < 5 &&
     target.z > G.pos.z && sand - target.z < 6;
-  // Extend just this contact's destination, keeping the player's lateral aim.
-  // Normal steering, friction on lift and the crossing physics do the rest.
-  if ((pull || press) && sand - G.pos.z < 10) target.z = Math.max(target.z, sand + 2.5);
+  // A deliberate stroke aims at sand even beyond the camera's view.
+  // It only changes the destination. Travel, turning and pickups are normal.
+  if (pull || (press && sand - G.pos.z < 10)) target.z = Math.max(target.z, sand + 2.5);
 }
 

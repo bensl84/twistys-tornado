@@ -19,14 +19,7 @@ function boot() {
     if (G.overview || app.resultsOpen || app.finale || document.hidden || app.contextLost ||
         (!app.simMode && (!app.running || gamePaused()))) return;
     screenToGround(camState(), sx, sy, app.R.width, app.R.height, groundPt);
-    // A moving camera can leave a downward swipe targeting the last strip
-    // of water. Give a deliberate near-shore pull a little reach onto sand.
-    if (G.theme === 'beach' && G.wet && sy > app.R.height * .72 && groundPt.z > G.pos.z) {
-      const sand = shoreline(groundPt.x);
-      if (Math.abs(groundPt.x - G.pos.x) < 5 && sand - G.pos.z < 10 && sand - groundPt.z < 6) {
-        groundPt.z = Math.max(groundPt.z, sand + 2.5);
-      }
-    }
+    if (G.theme === 'beach') aimBeachTouch(G, sx / app.R.width, sy / app.R.height, groundPt);
     const wasDown = G.finger.down;
     G.finger.down = true; G.finger.x = groundPt.x; G.finger.z = groundPt.z;
     G.lastInputTick = G.tick; if (!wasDown) { G.lastResponseTick = -1; G.bestDF = Infinity; if (!app.simMode && app.running && !G.rush) window.TwistyMetrics?.start(G.stage,G.tier); }
@@ -64,10 +57,14 @@ function boot() {
     app.G.listeners.push(e => { if (!app.simMode && !(app.finale && app.finale.reborn)) window.TwistyMetrics?.gameEvent(e,app.G); });
     if (!app.simMode) watchDiscoveries(app.G);
     clearPickupGuide();
+    app.sweepHintAt = 0;
     if (!app.simMode && app.G.stage === 'town' && app.loop === 0) {
       const town = app.G;
       app.starterPickup = town.objs.find(o => o.starterPickup);
       town.listeners.push(e => {
+        if (e.kind === 'absorb' && farmOpening(town) && town.farmScraps && app.sweepHintAt !== null) {
+          app.sweepHintAt = town.levelT + 7;
+        }
         if (e.kind === 'supersize') clearPickupGuide();
         if (e.kind === 'tierup' && e.tier===2 && !town.rush && !town.superSized && town.lastInputTick>=0) {
           clearPickupGuide();
@@ -431,6 +428,13 @@ function boot() {
     pickupMarker.classList.add('hidden');
   }
   function updatePickupGuide() {
+    const G = app.G;
+    if (app.sweepHintAt && G.levelT >= app.sweepHintAt && farmOpening(G) &&
+        G.levelLimit - G.levelT > TUNING.SUPER_SIZE_AT_S + 3 && !G.finger.down &&
+        !G.absorbing.length && toastEl.classList.contains('hidden')) {
+      app.sweepHintAt = null;
+      showToast('Keep your finger down and sweep');
+    }
     if(app.G.theme==='beach') {
       const hint=app.resultsOpen || app.finale ? '' : shoreGuide.hint(app.G);
       if (!hint) readout('shore-status','');

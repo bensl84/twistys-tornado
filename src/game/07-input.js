@@ -17,3 +17,23 @@ function screenToGround(cam, sx, sy, w, h, out) {
   out.x = cam.x + rx * t; out.z = cam.z + rz * t; return out;
 }
 
+// Measure a pull in screen fractions. A small diagonal on a wide display can
+// cover several boat lengths, and the camera can still be looking out to sea.
+function aimBeachTouch(G, x, y, target) {
+  const f = G.finger;
+  if (!f.down || y < .5 || y < f.pullY) {
+    f.pullX = x;
+    f.pullY = y;
+  }
+  if (!G.wet || y <= .72) return;
+  const dx = Math.abs(x - f.pullX), dy = y - f.pullY;
+  const pull = dy > .2 && dy > dx;
+  const sand = shoreline(target.x);
+  // A fresh press low on the sand also works after lifting offshore.
+  const press = dx < .05 && Math.abs(dy) < .05 && Math.abs(target.x - G.pos.x) < 5 &&
+    target.z > G.pos.z && sand - target.z < 6;
+  // Extend just this contact's destination, keeping the player's lateral aim.
+  // Normal steering, friction on lift and the crossing physics do the rest.
+  if ((pull || press) && sand - G.pos.z < 10) target.z = Math.max(target.z, sand + 2.5);
+}
+

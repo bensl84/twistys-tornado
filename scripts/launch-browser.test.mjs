@@ -7,6 +7,16 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
+function frameClock(ios) {
+  let t=0,id=0;
+  const pending=new Map();
+  Object.defineProperty(performance,'now',{value:()=>t});
+  window.requestAnimationFrame=f=>{pending.set(++id,f);return id;};
+  window.cancelAnimationFrame=i=>pending.delete(i);
+  window.step=(n=1,ms=50)=>{while(n-->0){t+=ms;const fs=[...pending.values()];pending.clear();for(const f of fs)f(t);}};
+  if(ios)window.twistyHost={storage:localStorage,paused:false,setPaused(v){this.paused=v;document.dispatchEvent(new Event('twisty-pause'));},open(a){if(a==='pause')this.setPaused(true);}};
+}
+
 test('production beach shortcut, first wave, retry and original unlocks offline', {timeout:240000}, async()=>{
  const browser=await chromium.launch(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{args:['--enable-unsafe-swiftshader']});
  const dir=await mkdtemp(join(tmpdir(),'twisty-menu-'));
@@ -18,15 +28,7 @@ test('production beach shortcut, first wave, retry and original unlocks offline'
     p.on('pageerror',e=>errors.push(String(e)));
     p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(-400));});
     p.on('request',r=>{if(!r.url().startsWith('file:'))network.push(r.url());});
-    await p.addInitScript(ios=>{
-      let t=0,id=0;
-      const pending=new Map();
-      Object.defineProperty(performance,'now',{value:()=>t});
-      window.requestAnimationFrame=f=>{pending.set(++id,f);return id;};
-      window.cancelAnimationFrame=i=>pending.delete(i);
-      window.step=(n=1,ms=50)=>{while(n-->0){t+=ms;const fs=[...pending.values()];pending.clear();for(const f of fs)f(t);}};
-      if(ios)window.twistyHost={storage:localStorage,paused:false,setPaused(v){this.paused=v;document.dispatchEvent(new Event('twisty-pause'));},open(a){if(a==='pause')this.setPaused(true);}};
-    },ios);
+    await p.addInitScript(frameClock,ios);
     const tap=s=>p.locator(s).tap({force:true,timeout:5000});
     const shot=async name=>{if(process.env.LAUNCH_SHOTS)await p.screenshot({path:join(process.env.LAUNCH_SHOTS,width+'-'+name+'.jpg'),quality:94});};
     await p.goto(ios?pathToFileURL(packaged).href:new URL('../index.html',import.meta.url).href);
@@ -109,4 +111,105 @@ test('production beach shortcut, first wave, retry and original unlocks offline'
     await p.close();
   }
  } finally {await browser.close();await rm(dir,{recursive:true,force:true});}
+});
+
+test('a held pull after exploring reaches land, while one-finger steering stays in control', {timeout:120000}, async()=>{
+ const browser=await chromium.launch(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{args:['--enable-unsafe-swiftshader']});
+ try {
+  for(const [width,height,from,to,depth] of [[844,390,.5,.65,.91],[390,844,.68,.68,.80]]) {
+    const page=await browser.newPage({isMobile:true,hasTouch:true,offline:true,viewport:{width,height}});
+    const errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.addInitScript(frameClock,false);
+    await page.addInitScript(()=>{Date.now=()=>1700000002917;});
+    await page.goto(new URL('../index.html',import.meta.url).href);
+    const outcomes=await page.evaluate(({from,to,depth})=>{
+      const click=id=>document.getElementById(id).click();
+      const canvas=document.getElementById('c');
+      function touch(type,x=0,y=0) {
+        const t=new Touch({target:canvas,identifier:1,clientX:innerWidth*x,clientY:innerHeight*y});
+        const touches=type==='touchend'||type==='touchcancel'?[]:[t];
+        canvas.dispatchEvent(new TouchEvent(type,{bubbles:true,cancelable:true,touches,changedTouches:[t]}));
+      }
+      return ['hold','lift','cancel','pause','sideways','turn back'].map((action,i)=>{
+        if(!i)click('play-beach');
+        else {click('web-pause');click('retry-run');}
+        const g=__app.G;
+        step(6);
+        touch('touchstart',from,.22);
+        step(90); // 4.5 seconds of uninterrupted exploration
+        const startWet=g.wet, startX=g.pos.x, startZ=g.pos.z;
+        if(action==='sideways')touch('touchmove',.18,.55);
+        else for(let j=1;j<=10;j++) {
+          touch('touchmove',from+(to-from)*j/10,.22+(depth-.22)*j/10);
+          step(1,32);
+        }
+        if(action==='lift')touch('touchend');
+        if(action==='cancel')touch('touchcancel');
+        if(action==='pause'){
+          click('web-pause');
+          const tick=g.tick;
+          step(10);
+          if(g.tick!==tick||g.finger.down)throw Error('pause kept steering');
+          click('resume-game');
+        }
+        if(action==='turn back')touch('touchmove',from,.18);
+        step(action==='sideways'?100:94);
+        const result={action,seed:g.seed,startWet,down:g.finger.down,wet:g.wet,waves:g.waveNumber,
+          dx:g.pos.x-startX,dz:g.pos.z-startZ};
+        touch('touchend');
+        return result;
+      });
+    },{from,to,depth});
+    for(const r of outcomes) {
+      const label=JSON.stringify({width,...r});
+      assert.equal(r.seed,2917,label);
+      assert.ok(r.startWet,label);
+      assert.equal(r.down,['hold','sideways','turn back'].includes(r.action),label);
+      assert.equal(r.wet,r.action!=='hold',label);
+      assert.equal(r.waves,r.action==='hold'?1:0,label);
+      if(r.action==='sideways')assert.ok(r.dx < -1,label);
+      if(r.action==='turn back')assert.ok(r.dz < -1,label);
+    }
+    assert.deepEqual(errors,[]);
+    await page.close();
+  }
+ } finally {await browser.close();}
+});
+
+test('a stalled Farm player gets one sustained-drag hint after earning a scrap', {timeout:45000}, async()=>{
+ const browser=await chromium.launch(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{args:['--enable-unsafe-swiftshader']});
+ try {
+  const page=await browser.newPage({isMobile:true,hasTouch:true,offline:true,viewport:{width:320,height:568}});
+  await page.addInitScript(frameClock,false);
+  await page.addInitScript(()=>{Date.now=()=>1700000002917;});
+  await page.goto(new URL('../index.html',import.meta.url).href);
+  await page.locator('[data-color="teal"]').tap({force:true});
+  await page.evaluate(()=>step(2));
+  const touch=await page.context().newCDPSession(page);
+  const toast=page.locator('#toast');
+  for(let n=0;n<15;n++) {
+    const marker=await page.locator('#pickup-marker').boundingBox();
+    if(!marker)break;
+    const point={x:marker.x+marker.width/2,y:marker.y+marker.height/2};
+    await touch.send('Input.dispatchTouchEvent',{type:n?'touchMove':'touchStart',touchPoints:[point]});
+    await page.evaluate(()=>step(3));
+  }
+  await page.evaluate(()=>step(25));
+  assert.ok(await page.evaluate(()=>__app.G.farmScraps>0 && __app.G.tier===1));
+  await toast.waitFor({state:'hidden',timeout:6000});
+  await page.evaluate(()=>step(1,8000));
+  assert.ok(!await toast.isVisible(),'no interruption while dragging');
+  await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await page.evaluate(()=>step());
+  assert.match(await toast.textContent(),/Keep your finger down/);
+  assert.ok(await toast.isVisible());
+  if(process.env.LAUNCH_SHOTS){
+    await page.waitForFunction(()=>Number(getComputedStyle(document.querySelector('#toast')).opacity)>.95,null,{polling:50,timeout:2500});
+    await page.screenshot({path:join(process.env.LAUNCH_SHOTS,'320-sweep.jpg'),quality:94});
+  }
+  await toast.waitFor({state:'hidden',timeout:6000});
+  await page.evaluate(()=>step(2,8000));
+  assert.ok(!await toast.isVisible(),'no repeated reminder');
+ } finally {await browser.close();}
 });
